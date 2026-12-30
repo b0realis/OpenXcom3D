@@ -1484,6 +1484,7 @@ private:
 		Uint8 east[24][16], west[24][16], south[24][16], north[24][16], above[16][16], below[16][16];
 		bool filled[24][16][16];
 		Sint16 lengthFirst[24][16], lengthLast[24][16];
+		bool decal; // the opposite hull has a marking confined to its side
 	};
 	struct CraftCopy
 	{

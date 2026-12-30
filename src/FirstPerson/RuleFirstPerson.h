@@ -85,6 +85,13 @@ public:
 		std::set<int> records;  // record numbers in the terrain's MCD data set
 		std::bitset<256> glass; // palette colours of those records that are see-through glass
 	};
+	/// Paint hidden by neighbouring tiles in the original projection. Only a
+	/// wholly hidden part (the Avenger's ramp post) needs a substitute colour.
+	struct Filler
+	{
+		std::bitset<256> colors;
+		Uint8 fallback = 0;
+	};
 	/// The shape of a terrain record the game gives no voxels (shots and sight pass through it,
 	/// though the map draws something there, often something no one can walk into): boxes of
 	/// voxels in the tile, each west, north, bottom, east, south, top (x 0..15 west to east, y
@@ -97,6 +104,7 @@ public:
 		std::string game;
 		std::vector<std::array<int, 6>> boxes;
 		bool ghost = true;
+		bool smallScout = false; // the curved UFO1 hull and struts around a single lift tile
 		bool gameVoxels = true; // false: the game's own voxels set aside, the shape (a ghost: the art) used though the game gives some
 	};
 	/// A picture on a part's side painted straight (the mod's table `decals:`): the art draws it as on a flat panel facing
@@ -284,7 +292,7 @@ private:
 	std::map<std::string, std::set<int>> _liquidScreens; // terrain data set -> its walls whose screens are still water standing on end (the alien entertainment panels)
 	std::map<std::string, std::set<int>> _glassScreens;  // terrain data set -> its walls whose screens are behind glass (the UFOs' navigation screens)
 	std::map<std::string, std::set<int>> _ventFans;      // walls with a recessed two-blade fan
-	std::map<std::string, std::set<int>> _filler;   // terrain data set -> the palette colours its art fills where the map never shows it
+	std::map<std::string, std::map<int, Filler>> _filler; // data set -> MCD record (-1 for all) -> unused paint
 	std::vector<std::string> _combatMusic;       // tense tracks to try, first one the game has wins
 	std::set<std::string> _undergroundMissions;  // missions underground all the way up, whatever their map's edges show
 	std::set<std::string> _seaMissions;          // missions on a ship at sea (the sea all round, gaps in its edge wall closed)
@@ -354,6 +362,7 @@ private:
 				std::vector<std::vector<int>> boxes;
 				entry.tryRead("game", shape.game);
 				entry.tryRead("ghost", shape.ghost);
+				entry.tryRead("smallScout", shape.smallScout);
 				entry.tryRead("gameVoxels", shape.gameVoxels);
 				entry.tryRead("dataSet", dataSet);
 				entry.tryRead("records", records);
@@ -485,21 +494,36 @@ private:
 		if (const auto& screens = reader["glassScreens"]) readScreens(screens, _glassScreens);
 		if (const auto& fans = reader["ventFans"]) readScreens(fans, _ventFans);
 
-		// Filler: terrain data sets whose art paints, where the map never shows it (covered by the tiles beside it), a
-		// colour of no meaning (XPiratez's craft noses: a pink); seen in 3D from that side, such a part showed the pink
-		// (a player, GitHub issue #259: "pink for no texture??? should pull from common colors on craft"). Each
-		// `{ dataSet, colors: [palette indexes] }`; those voxels take the nearest colour of the part's own (see
-		// FirstPersonView::buildModel). A list replaces the earlier one.
+		// In classic ISO, neighbouring tiles cover the unused paint in some sprites
+		// (e.g. pink on XPiratez noses, #259). In 3D repaintFiller borrows the nearest
+		// real colour. Limit this by MCD record when the same colour is visible
+		// elsewhere, e.g. cream on the Triton's consoles. A list replaces the earlier one.
 		if (const auto& filler = reader["filler"])
 		{
 			_filler.clear();
 			for (const auto& entry : filler.children())
 			{
 				std::string dataSet;
-				std::vector<int> colors;
+				std::vector<int> colors, records;
 				entry.tryRead("dataSet", dataSet);
 				entry.tryRead("colors", colors);
-				for (int color : colors) if (color > 0 && color < 256) _filler[dataSet].insert(color);
+				std::bitset<256> paint;
+				for (int color : colors)
+					if (color > 0 && color < 256) paint.set(color);
+				if (paint.none()) continue;
+				int fallback = 0;
+				entry.tryRead("fallback", fallback);
+				// Only an omitted records key is a wildcard. An empty list selects nothing.
+				const bool specific = !!entry["records"];
+				if (specific) entry.tryRead("records", records);
+				else records.push_back(-1);
+				for (int record : records)
+				{
+					if (record < 0 && specific) continue;
+					auto &part = _filler[dataSet][record];
+					part.colors |= paint;
+					if (fallback > 0 && fallback < 256) part.fallback = (Uint8)fallback;
+				}
 			}
 		}
 
@@ -975,11 +999,15 @@ public:
 		auto found = _turned.find(std::make_pair(dataSet, record));
 		return found != _turned.end() ? found->second : -1;
 	}
-	/// The palette colours a terrain data set's art fills where the map never shows it (`filler:`), or null.
-	const std::set<int> *getFiller(const std::string &dataSet) const
+	/// A record-specific filler palette takes precedence over the data set default.
+	const Filler *getFiller(const std::string &dataSet, int record = -1) const
 	{
-		auto found = _filler.find(dataSet);
-		return found != _filler.end() ? &found->second : nullptr;
+		const auto found = _filler.find(dataSet);
+		if (found == _filler.end()) return nullptr;
+		const auto &parts = found->second;
+		auto paint = parts.find(record);
+		if (paint == parts.end()) paint = parts.find(-1);
+		return paint == parts.end() ? nullptr : &paint->second;
 	}
 	/// The palette's colour groups (a bit each) that are still water on a terrain record's floor (`stillWater:`), or 0.
 	Uint16 getStillWater(const std::string &dataSet, int record) const

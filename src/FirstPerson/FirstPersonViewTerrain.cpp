@@ -861,12 +861,13 @@ void dryAboveWater(FirstPersonView::VoxelModel &model, const Surface *sprite, Ui
  * Repaints the voxels of a terrain part coloured with its art's filler (the mod's table `filler:`: a colour of no
  * meaning, painted where the map never shows the picture, covered by the tiles beside it): each takes the colour of
  * the nearest voxel of the part's own colours in its layer, or, with none there, the part's commonest one. A part
- * wholly of filler is left as it is.
+ * wholly of filler stays as drawn unless its rule supplies a fallback colour.
  * @param model The model, its voxels coloured from its art.
- * @param filler The filler colours.
+ * @param paint The filler colours and optional fallback.
  */
-void repaintFiller(FirstPersonView::VoxelModel &model, const std::set<int> &filler)
+void repaintFiller(FirstPersonView::VoxelModel &model, const RuleFirstPerson::Filler &paint)
 {
+	const auto &filler = paint.colors;
 	int counts[256] = {};
 	bool any = false;
 	for (int z = 0; z < 24; ++z)
@@ -875,11 +876,12 @@ void repaintFiller(FirstPersonView::VoxelModel &model, const std::set<int> &fill
 			{
 				const Uint8 color = model.color[z][y][x];
 				if (!color) continue;
-				if (filler.count(color)) any = true;
+				if (filler[color]) any = true;
 				else ++counts[color];
 			}
 	int common = 0;
 	for (int color = 1; color < 256; ++color) if (counts[color] > counts[common]) common = color;
+	if (!common) common = paint.fallback;
 	if (!any || !common) return;
 	for (int z = 0; z < 24; ++z)
 	{
@@ -889,7 +891,7 @@ void repaintFiller(FirstPersonView::VoxelModel &model, const std::set<int> &fill
 		for (int y = 0; y < 16; ++y)
 			for (int x = 0; x < 16; ++x)
 			{
-				if (!layer[y][x] || !filler.count(layer[y][x])) continue;
+				if (!filler[layer[y][x]]) continue;
 				int best = INT_MAX;
 				Uint8 color = (Uint8)common;
 				for (int b = 0; b < 16; ++b)
@@ -897,7 +899,7 @@ void repaintFiller(FirstPersonView::VoxelModel &model, const std::set<int> &fill
 					{
 						const Uint8 own = layer[b][a];
 						const int distance = (a - x) * (a - x) + (b - y) * (b - y);
-						if (own && !filler.count(own) && distance < best) { best = distance; color = own; }
+						if (distance < best && own && !filler[own]) { best = distance; color = own; }
 					}
 				model.color[z][y][x] = color;
 			}
@@ -1129,6 +1131,108 @@ void findGlow(FirstPersonView::VoxelModel &model)
 	{
 		for (float &coordinate : model.glow) coordinate /= model.glowCount;
 	}
+}
+
+/**
+ * Fit the Small Scout's curved skin around its one-tile lift. Its eight game
+ * walls are vertical collision planes. In classic ISO they paint one continuous
+ * saucer, with most of each plane hidden by the next. Work in coordinates about
+ * the lift so adjacent parts meet, but return one cached model per record and
+ * frame. Destroying a sector still removes just that sector.
+ */
+bool buildSmallScout(FirstPersonView::VoxelModel &model, MapDataSet &set, int record, int spriteIndex)
+{
+	// A mod can replace UFO1. Require the original frame layout before using
+	// the offsets below. The lift and the alternate wreckage keep their LOFTs.
+	const bool hull = record >= 0 && record < 8;
+	const bool leg = record >= 16 && record <= 19;
+	if ((!hull && !leg && record != 10) || set.getSize() != 20) return false;
+	static constexpr int offsets[][2] = {
+		{-1,0}, {0,-1}, {-1,-1}, {-1,1}, {0,1}, {1,1}, {1,0}, {1,-1}
+	};
+	static constexpr int feet[][2] = { {-1,1}, {1,-1}, {-1,-1}, {1,1} };
+	const int *offset = leg ? feet[record - 16] : hull ? offsets[record] : nullptr;
+	auto *sheet = set.getSurfaceset();
+	if (set.getObject(9)->getSprite(0) != 8 || set.getObject(10)->getSprite(0) != 9
+		|| set.getObject(16)->getSprite(0) != 23) return false;
+	if (leg && spriteIndex != record + 7) return false;
+	if (record == 10 && (spriteIndex < 9 || spriteIndex > 11)) return false;
+
+	// Composite the eight original sprites in map order, including their
+	// alternating running lights. This avoids ever sampling a hidden seam.
+	Uint8 paint[72][96] = {};
+	int rim[96] = {};
+	if (hull)
+	{
+		const int frame = spriteIndex == record ? 0 : 1;
+		for (int part : {2,1,7,0,6,3,4,5})
+		{
+			const auto *data = set.getObject(part);
+			if (data->getSprite(0) != part) return false;
+			const auto *piece = sheet->getFrame(data->getSprite(frame));
+			if (!piece || piece->getWidth() != 32 || piece->getHeight() != 40) return false;
+			const int left = 32 + 16 * (offsets[part][0] - offsets[part][1]);
+			const int top = 16 + 8 * (offsets[part][0] + offsets[part][1]);
+			for (int v = 0; v < 40; ++v)
+				for (int u = 0; u < 32; ++u)
+					if (Uint8 color = piece->getPixel(u, v)) paint[top + v][left + u] = color;
+		}
+		for (int col = 0; col < 96; ++col)
+		{
+			rim[col] = 63;
+			while (rim[col] > 45 && !paint[rim[col]][col]) --rim[col];
+		}
+	}
+	// Radii from the 64-pixel-wide silhouette, from the blue rim up to the
+	// lid. The last ring closes around all four corners of the square lift.
+	static constexpr float radii[] = {
+		20,21,22,22.6f,22.6f,22.6f,22.6f,22,21,20,20,19,18,17,16,15,14,13,12.5f,12,11.5f,11.5f,11,10
+	};
+	for (int z = 0; z < 24; ++z)
+		for (int y = 0; y < 16; ++y)
+			for (int x = 0; x < 16; ++x)
+			{
+				const float u = x - 7.5f, v = y - 7.5f;
+				Uint8 color;
+				if (hull)
+				{
+					const float dx = std::abs(u + offset[0] * 16), dy = std::abs(v + offset[1] * 16);
+					if (dx * dx + dy * dy > radii[z] * radii[z]) continue;
+					// Sample the same quadrant as the renderer's two hull mirrors.
+					// Anchor the two lowest rings to the animated edge of each column.
+					const int col = 48 + (int)(dx - dy);
+					const int row = z <= 2 ? rim[col] - z : 48 + ((int)(dx + dy) - 1) / 2 - z;
+					color = paint[row][col];
+					// Keep the blue and white lamps. Continue the steel gradient
+					// wherever the projection would show interior upholstery.
+					const bool lamp = z <= 3 && ((color >= 112 && color <= 134) || color == 224);
+					if (color < 240 && !lamp)
+						color = (Uint8)(245 + (int)(dx - dy) / 6);
+				}
+				else if (leg)
+				{
+					// Each piston slopes from the pad to the belly rather than
+					// jumping sideways halfway up as the two collision boxes do.
+					const float dx = u + offset[0] * z / 5.0f, dy = v + offset[1] * z / 5.0f;
+					const float radius = z < 3 ? 3.5f : z < 12 ? 1.35f : 2.25f;
+					if (dx * dx + dy * dy > radius * radius) continue;
+					color = (Uint8)((z < 3 || z == 12 ? 248 : z < 12 ? 229 : 244) + (int)(std::abs(dx) - std::abs(dy)));
+				}
+				else
+				{
+					// The separate roof tile carries the three-frame violet beacon.
+					const float r2 = u * u + v * v;
+					if (z > 2 || (z == 2 && r2 > 36) || (z == 1 && r2 > 56)) continue;
+					color = r2 <= 22 ? (Uint8)(192 + 2 * (spriteIndex - 9) + (int)(r2 / 10)) :
+						(Uint8)(245 + (int)(std::abs(u) - std::abs(v)) / 3);
+				}
+				model.color[z][y][x] = color;
+				model.empty = false;
+				model.min[0] = std::min<int>(model.min[0], x); model.max[0] = std::max<int>(model.max[0], x);
+				model.min[1] = std::min<int>(model.min[1], y); model.max[1] = std::max<int>(model.max[1], y);
+				model.min[2] = std::min<int>(model.min[2], z); model.max[2] = std::max<int>(model.max[2], z);
+			}
+	return true;
 }
 
 /**
@@ -3191,6 +3295,7 @@ void FirstPersonView::buildCraftCopies()
 		// The tile's parts together, the tiles on each side against its edges (their parts as they hold still; past the map:
 		// none), and the craft's ends on the rows along its length through the tile.
 		CraftEdges edges = {};
+		edges.decal = anyDecal;
 		{
 			const int position0[3] = { index % mapSizeX, (index / mapSizeX) % mapSizeY, index / (mapSizeX * mapSizeY) };
 			const std::vector<Sint16> &ends = lengthEnds[craftId];
@@ -3749,7 +3854,10 @@ const FirstPersonView::VoxelModel *FirstPersonView::craftRecoloured(const VoxelM
 				Uint8 color = 0;
 				for (int length = 0; length < 2 && !color; ++length)
 					if (atEnd[length]) color = mirroredSurface(x, y, z, lengthFaces[length], 6);
-				if (!color && open[outside]) color = mirroredSurface(x, y, z, outside, 8);
+				// An exposed ledge above a decal needs paint from its own height.
+				// Searching down for a top face first smeared the Skyranger's X over the shoulder.
+				if (!color && (open[outside] || (edges.decal && open[4])))
+					color = mirroredSurface(x, y, z, outside, 8);
 				if (!color && open[4]) color = mirroredSurface(x, y, z, 4, 4);
 				for (int length = 0; length < 2 && !color; ++length)
 					if (open[lengthFaces[length]]) color = mirroredSurface(x, y, z, lengthFaces[length], 6);
@@ -5624,6 +5732,16 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 	// level of their column: a player, GitHub issue #319. Its voxels are set aside for its shape's boxes; without boxes,
 	// nothing is built.)
 	const RuleFirstPerson::Shape *tableShape = firstPerson.getShape(dataSet->getName(), record, Options::getActiveMaster());
+	if (tableShape && tableShape->smallScout)
+	{
+		if (buildSmallScout(model, *dataSet, record, spriteIndex))
+		{
+			colorHiddenSides(model, sprite);
+			findGlow(model);
+			return;
+		}
+		tableShape = nullptr;
+	}
 	const RuleFirstPerson::Shape *shape = tableShape && (!tableShape->gameVoxels || hasNoVoxels(mapData, *loftData)) ? tableShape : nullptr;
 	const bool voxelsSetAside = shape && !shape->gameVoxels;
 	std::array<std::array<Uint16, Position::TileXY>, Position::TileZ> shapeRows = {};
@@ -6276,7 +6394,7 @@ void FirstPersonView::buildModel(const MapData *mapData, int spriteIndex, bool c
 	// A mass of foliage: drawn leafy on a tile without a floor (see foliageArt, leafyModel).
 	model.foliage = firstFrame ? firstFrame->foliage : mapData->getObjectType() == O_OBJECT && !cutout && foliageArt(model, sprite, getPalette());
 	// (the art's filler, by the mod's table: the part's own colours instead, see repaintFiller)
-	if (const std::set<int> *filler = !model.empty ? firstPerson.getFiller(dataSet->getName()) : nullptr) repaintFiller(model, *filler);
+	if (const auto *filler = !model.empty ? firstPerson.getFiller(dataSet->getName(), record) : nullptr) repaintFiller(model, *filler);
 	colorHiddenSides(model, sprite);
 	findGlow(model);
 	model.water = waterFloor && !model.empty;

@@ -121552,10 +121552,10 @@ index 000000000..9d6257def
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..d0baf944b
+index 000000000..43dd31da0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2845 @@
+@@ -0,0 +1,2846 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -123042,6 +123042,7 @@ index 000000000..d0baf944b
 +		Uint8 east[24][16], west[24][16], south[24][16], north[24][16], above[16][16], below[16][16];
 +		bool filled[24][16][16];
 +		Sint16 lengthFirst[24][16], lengthLast[24][16];
++		bool decal; // the opposite hull has a marking confined to its side
 +	};
 +	struct CraftCopy
 +	{
@@ -146888,10 +146889,10 @@ index 000000000..6786e4c99
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewTerrain.cpp b/src/FirstPerson/FirstPersonViewTerrain.cpp
 new file mode 100644
-index 000000000..85ab455e6
+index 000000000..0e216246c
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewTerrain.cpp
-@@ -0,0 +1,9496 @@
+@@ -0,0 +1,9614 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -147755,12 +147756,13 @@ index 000000000..85ab455e6
 + * Repaints the voxels of a terrain part coloured with its art's filler (the mod's table `filler:`: a colour of no
 + * meaning, painted where the map never shows the picture, covered by the tiles beside it): each takes the colour of
 + * the nearest voxel of the part's own colours in its layer, or, with none there, the part's commonest one. A part
-+ * wholly of filler is left as it is.
++ * wholly of filler stays as drawn unless its rule supplies a fallback colour.
 + * @param model The model, its voxels coloured from its art.
-+ * @param filler The filler colours.
++ * @param paint The filler colours and optional fallback.
 + */
-+void repaintFiller(FirstPersonView::VoxelModel &model, const std::set<int> &filler)
++void repaintFiller(FirstPersonView::VoxelModel &model, const RuleFirstPerson::Filler &paint)
 +{
++	const auto &filler = paint.colors;
 +	int counts[256] = {};
 +	bool any = false;
 +	for (int z = 0; z < 24; ++z)
@@ -147769,11 +147771,12 @@ index 000000000..85ab455e6
 +			{
 +				const Uint8 color = model.color[z][y][x];
 +				if (!color) continue;
-+				if (filler.count(color)) any = true;
++				if (filler[color]) any = true;
 +				else ++counts[color];
 +			}
 +	int common = 0;
 +	for (int color = 1; color < 256; ++color) if (counts[color] > counts[common]) common = color;
++	if (!common) common = paint.fallback;
 +	if (!any || !common) return;
 +	for (int z = 0; z < 24; ++z)
 +	{
@@ -147783,7 +147786,7 @@ index 000000000..85ab455e6
 +		for (int y = 0; y < 16; ++y)
 +			for (int x = 0; x < 16; ++x)
 +			{
-+				if (!layer[y][x] || !filler.count(layer[y][x])) continue;
++				if (!filler[layer[y][x]]) continue;
 +				int best = INT_MAX;
 +				Uint8 color = (Uint8)common;
 +				for (int b = 0; b < 16; ++b)
@@ -147791,7 +147794,7 @@ index 000000000..85ab455e6
 +					{
 +						const Uint8 own = layer[b][a];
 +						const int distance = (a - x) * (a - x) + (b - y) * (b - y);
-+						if (own && !filler.count(own) && distance < best) { best = distance; color = own; }
++						if (distance < best && own && !filler[own]) { best = distance; color = own; }
 +					}
 +				model.color[z][y][x] = color;
 +			}
@@ -148023,6 +148026,108 @@ index 000000000..85ab455e6
 +	{
 +		for (float &coordinate : model.glow) coordinate /= model.glowCount;
 +	}
++}
++
++/**
++ * Fit the Small Scout's curved skin around its one-tile lift. Its eight game
++ * walls are vertical collision planes. In classic ISO they paint one continuous
++ * saucer, with most of each plane hidden by the next. Work in coordinates about
++ * the lift so adjacent parts meet, but return one cached model per record and
++ * frame. Destroying a sector still removes just that sector.
++ */
++bool buildSmallScout(FirstPersonView::VoxelModel &model, MapDataSet &set, int record, int spriteIndex)
++{
++	// A mod can replace UFO1. Require the original frame layout before using
++	// the offsets below. The lift and the alternate wreckage keep their LOFTs.
++	const bool hull = record >= 0 && record < 8;
++	const bool leg = record >= 16 && record <= 19;
++	if ((!hull && !leg && record != 10) || set.getSize() != 20) return false;
++	static constexpr int offsets[][2] = {
++		{-1,0}, {0,-1}, {-1,-1}, {-1,1}, {0,1}, {1,1}, {1,0}, {1,-1}
++	};
++	static constexpr int feet[][2] = { {-1,1}, {1,-1}, {-1,-1}, {1,1} };
++	const int *offset = leg ? feet[record - 16] : hull ? offsets[record] : nullptr;
++	auto *sheet = set.getSurfaceset();
++	if (set.getObject(9)->getSprite(0) != 8 || set.getObject(10)->getSprite(0) != 9
++		|| set.getObject(16)->getSprite(0) != 23) return false;
++	if (leg && spriteIndex != record + 7) return false;
++	if (record == 10 && (spriteIndex < 9 || spriteIndex > 11)) return false;
++
++	// Composite the eight original sprites in map order, including their
++	// alternating running lights. This avoids ever sampling a hidden seam.
++	Uint8 paint[72][96] = {};
++	int rim[96] = {};
++	if (hull)
++	{
++		const int frame = spriteIndex == record ? 0 : 1;
++		for (int part : {2,1,7,0,6,3,4,5})
++		{
++			const auto *data = set.getObject(part);
++			if (data->getSprite(0) != part) return false;
++			const auto *piece = sheet->getFrame(data->getSprite(frame));
++			if (!piece || piece->getWidth() != 32 || piece->getHeight() != 40) return false;
++			const int left = 32 + 16 * (offsets[part][0] - offsets[part][1]);
++			const int top = 16 + 8 * (offsets[part][0] + offsets[part][1]);
++			for (int v = 0; v < 40; ++v)
++				for (int u = 0; u < 32; ++u)
++					if (Uint8 color = piece->getPixel(u, v)) paint[top + v][left + u] = color;
++		}
++		for (int col = 0; col < 96; ++col)
++		{
++			rim[col] = 63;
++			while (rim[col] > 45 && !paint[rim[col]][col]) --rim[col];
++		}
++	}
++	// Radii from the 64-pixel-wide silhouette, from the blue rim up to the
++	// lid. The last ring closes around all four corners of the square lift.
++	static constexpr float radii[] = {
++		20,21,22,22.6f,22.6f,22.6f,22.6f,22,21,20,20,19,18,17,16,15,14,13,12.5f,12,11.5f,11.5f,11,10
++	};
++	for (int z = 0; z < 24; ++z)
++		for (int y = 0; y < 16; ++y)
++			for (int x = 0; x < 16; ++x)
++			{
++				const float u = x - 7.5f, v = y - 7.5f;
++				Uint8 color;
++				if (hull)
++				{
++					const float dx = std::abs(u + offset[0] * 16), dy = std::abs(v + offset[1] * 16);
++					if (dx * dx + dy * dy > radii[z] * radii[z]) continue;
++					// Sample the same quadrant as the renderer's two hull mirrors.
++					// Anchor the two lowest rings to the animated edge of each column.
++					const int col = 48 + (int)(dx - dy);
++					const int row = z <= 2 ? rim[col] - z : 48 + ((int)(dx + dy) - 1) / 2 - z;
++					color = paint[row][col];
++					// Keep the blue and white lamps. Continue the steel gradient
++					// wherever the projection would show interior upholstery.
++					const bool lamp = z <= 3 && ((color >= 112 && color <= 134) || color == 224);
++					if (color < 240 && !lamp)
++						color = (Uint8)(245 + (int)(dx - dy) / 6);
++				}
++				else if (leg)
++				{
++					// Each piston slopes from the pad to the belly rather than
++					// jumping sideways halfway up as the two collision boxes do.
++					const float dx = u + offset[0] * z / 5.0f, dy = v + offset[1] * z / 5.0f;
++					const float radius = z < 3 ? 3.5f : z < 12 ? 1.35f : 2.25f;
++					if (dx * dx + dy * dy > radius * radius) continue;
++					color = (Uint8)((z < 3 || z == 12 ? 248 : z < 12 ? 229 : 244) + (int)(std::abs(dx) - std::abs(dy)));
++				}
++				else
++				{
++					// The separate roof tile carries the three-frame violet beacon.
++					const float r2 = u * u + v * v;
++					if (z > 2 || (z == 2 && r2 > 36) || (z == 1 && r2 > 56)) continue;
++					color = r2 <= 22 ? (Uint8)(192 + 2 * (spriteIndex - 9) + (int)(r2 / 10)) :
++						(Uint8)(245 + (int)(std::abs(u) - std::abs(v)) / 3);
++				}
++				model.color[z][y][x] = color;
++				model.empty = false;
++				model.min[0] = std::min<int>(model.min[0], x); model.max[0] = std::max<int>(model.max[0], x);
++				model.min[1] = std::min<int>(model.min[1], y); model.max[1] = std::max<int>(model.max[1], y);
++				model.min[2] = std::min<int>(model.min[2], z); model.max[2] = std::max<int>(model.max[2], z);
++			}
++	return true;
 +}
 +
 +/**
@@ -150085,6 +150190,7 @@ index 000000000..85ab455e6
 +		// The tile's parts together, the tiles on each side against its edges (their parts as they hold still; past the map:
 +		// none), and the craft's ends on the rows along its length through the tile.
 +		CraftEdges edges = {};
++		edges.decal = anyDecal;
 +		{
 +			const int position0[3] = { index % mapSizeX, (index / mapSizeX) % mapSizeY, index / (mapSizeX * mapSizeY) };
 +			const std::vector<Sint16> &ends = lengthEnds[craftId];
@@ -150643,7 +150749,10 @@ index 000000000..85ab455e6
 +				Uint8 color = 0;
 +				for (int length = 0; length < 2 && !color; ++length)
 +					if (atEnd[length]) color = mirroredSurface(x, y, z, lengthFaces[length], 6);
-+				if (!color && open[outside]) color = mirroredSurface(x, y, z, outside, 8);
++				// An exposed ledge above a decal needs paint from its own height.
++				// Searching down for a top face first smeared the Skyranger's X over the shoulder.
++				if (!color && (open[outside] || (edges.decal && open[4])))
++					color = mirroredSurface(x, y, z, outside, 8);
 +				if (!color && open[4]) color = mirroredSurface(x, y, z, 4, 4);
 +				for (int length = 0; length < 2 && !color; ++length)
 +					if (open[lengthFaces[length]]) color = mirroredSurface(x, y, z, lengthFaces[length], 6);
@@ -152518,6 +152627,16 @@ index 000000000..85ab455e6
 +	// level of their column: a player, GitHub issue #319. Its voxels are set aside for its shape's boxes; without boxes,
 +	// nothing is built.)
 +	const RuleFirstPerson::Shape *tableShape = firstPerson.getShape(dataSet->getName(), record, Options::getActiveMaster());
++	if (tableShape && tableShape->smallScout)
++	{
++		if (buildSmallScout(model, *dataSet, record, spriteIndex))
++		{
++			colorHiddenSides(model, sprite);
++			findGlow(model);
++			return;
++		}
++		tableShape = nullptr;
++	}
 +	const RuleFirstPerson::Shape *shape = tableShape && (!tableShape->gameVoxels || hasNoVoxels(mapData, *loftData)) ? tableShape : nullptr;
 +	const bool voxelsSetAside = shape && !shape->gameVoxels;
 +	std::array<std::array<Uint16, Position::TileXY>, Position::TileZ> shapeRows = {};
@@ -153170,7 +153289,7 @@ index 000000000..85ab455e6
 +	// A mass of foliage: drawn leafy on a tile without a floor (see foliageArt, leafyModel).
 +	model.foliage = firstFrame ? firstFrame->foliage : mapData->getObjectType() == O_OBJECT && !cutout && foliageArt(model, sprite, getPalette());
 +	// (the art's filler, by the mod's table: the part's own colours instead, see repaintFiller)
-+	if (const std::set<int> *filler = !model.empty ? firstPerson.getFiller(dataSet->getName()) : nullptr) repaintFiller(model, *filler);
++	if (const auto *filler = !model.empty ? firstPerson.getFiller(dataSet->getName(), record) : nullptr) repaintFiller(model, *filler);
 +	colorHiddenSides(model, sprite);
 +	findGlow(model);
 +	model.water = waterFloor && !model.empty;
@@ -156390,10 +156509,10 @@ index 000000000..85ab455e6
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewUfo.cpp b/src/FirstPerson/FirstPersonViewUfo.cpp
 new file mode 100644
-index 000000000..de37877eb
+index 000000000..8a28b70f5
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewUfo.cpp
-@@ -0,0 +1,1993 @@
+@@ -0,0 +1,2000 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -157065,14 +157184,21 @@ index 000000000..de37877eb
 +		// inside's ends: the Triton's rear has its engines just past the troop bay, its long nose holds no objects there)
 +		if (!insideTiles.empty())
 +		{
-+			int pastLow = 0, pastHigh = 0;
++			int pastLow = 0, pastHigh = 0, lengthLow = 0, lengthHigh = 0;
 +			for (const int index : tiles)
 +			{
-+				pastLow += alongOf(index) < insideLow ? 1 : 0;
-+				pastHigh += alongOf(index) > insideHigh ? 1 : 0;
++				const int alongTile = alongOf(index);
++				pastLow += alongTile < insideLow ? 1 : 0;
++				pastHigh += alongTile > insideHigh ? 1 : 0;
++				lengthLow = std::max(lengthLow, insideLow - alongTile);
++				lengthHigh = std::max(lengthHigh, alongTile - insideHigh);
 +			}
 +			if (pastHigh >= 2 * pastLow && pastHigh > pastLow) { closedHigh = 1; closedLow = 0; }
 +			else if (pastLow >= 2 * pastHigh && pastLow > pastHigh) { closedLow = 1; closedHigh = 0; }
++			// A wide tail can balance a long nose by tile count (TWoTS Triton
++			// and Poseidon). Break a tie only if both length and area agree.
++			else if (closedLow == closedHigh && pastHigh > pastLow && lengthHigh >= 3 && lengthHigh >= 2 * lengthLow) ++closedHigh;
++			else if (closedLow == closedHigh && pastLow > pastHigh && lengthLow >= 3 && lengthLow >= 2 * lengthHigh) ++closedLow;
 +		}
 +		auto inNose = [&](int index)
 +		{
@@ -178975,10 +179101,10 @@ index 000000000..a8baef76d
 +}
 diff --git a/src/FirstPerson/RuleFirstPerson.h b/src/FirstPerson/RuleFirstPerson.h
 new file mode 100644
-index 000000000..0a54ccbc4
+index 000000000..decebedd8
 --- /dev/null
 +++ b/src/FirstPerson/RuleFirstPerson.h
-@@ -0,0 +1,1043 @@
+@@ -0,0 +1,1071 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -179066,6 +179192,13 @@ index 000000000..0a54ccbc4
 +		std::set<int> records;  // record numbers in the terrain's MCD data set
 +		std::bitset<256> glass; // palette colours of those records that are see-through glass
 +	};
++	/// Paint hidden by neighbouring tiles in the original projection. Only a
++	/// wholly hidden part (the Avenger's ramp post) needs a substitute colour.
++	struct Filler
++	{
++		std::bitset<256> colors;
++		Uint8 fallback = 0;
++	};
 +	/// The shape of a terrain record the game gives no voxels (shots and sight pass through it,
 +	/// though the map draws something there, often something no one can walk into): boxes of
 +	/// voxels in the tile, each west, north, bottom, east, south, top (x 0..15 west to east, y
@@ -179078,6 +179211,7 @@ index 000000000..0a54ccbc4
 +		std::string game;
 +		std::vector<std::array<int, 6>> boxes;
 +		bool ghost = true;
++		bool smallScout = false; // the curved UFO1 hull and struts around a single lift tile
 +		bool gameVoxels = true; // false: the game's own voxels set aside, the shape (a ghost: the art) used though the game gives some
 +	};
 +	/// A picture on a part's side painted straight (the mod's table `decals:`): the art draws it as on a flat panel facing
@@ -179265,7 +179399,7 @@ index 000000000..0a54ccbc4
 +	std::map<std::string, std::set<int>> _liquidScreens; // terrain data set -> its walls whose screens are still water standing on end (the alien entertainment panels)
 +	std::map<std::string, std::set<int>> _glassScreens;  // terrain data set -> its walls whose screens are behind glass (the UFOs' navigation screens)
 +	std::map<std::string, std::set<int>> _ventFans;      // walls with a recessed two-blade fan
-+	std::map<std::string, std::set<int>> _filler;   // terrain data set -> the palette colours its art fills where the map never shows it
++	std::map<std::string, std::map<int, Filler>> _filler; // data set -> MCD record (-1 for all) -> unused paint
 +	std::vector<std::string> _combatMusic;       // tense tracks to try, first one the game has wins
 +	std::set<std::string> _undergroundMissions;  // missions underground all the way up, whatever their map's edges show
 +	std::set<std::string> _seaMissions;          // missions on a ship at sea (the sea all round, gaps in its edge wall closed)
@@ -179335,6 +179469,7 @@ index 000000000..0a54ccbc4
 +				std::vector<std::vector<int>> boxes;
 +				entry.tryRead("game", shape.game);
 +				entry.tryRead("ghost", shape.ghost);
++				entry.tryRead("smallScout", shape.smallScout);
 +				entry.tryRead("gameVoxels", shape.gameVoxels);
 +				entry.tryRead("dataSet", dataSet);
 +				entry.tryRead("records", records);
@@ -179466,21 +179601,36 @@ index 000000000..0a54ccbc4
 +		if (const auto& screens = reader["glassScreens"]) readScreens(screens, _glassScreens);
 +		if (const auto& fans = reader["ventFans"]) readScreens(fans, _ventFans);
 +
-+		// Filler: terrain data sets whose art paints, where the map never shows it (covered by the tiles beside it), a
-+		// colour of no meaning (XPiratez's craft noses: a pink); seen in 3D from that side, such a part showed the pink
-+		// (a player, GitHub issue #259: "pink for no texture??? should pull from common colors on craft"). Each
-+		// `{ dataSet, colors: [palette indexes] }`; those voxels take the nearest colour of the part's own (see
-+		// FirstPersonView::buildModel). A list replaces the earlier one.
++		// In classic ISO, neighbouring tiles cover the unused paint in some sprites
++		// (e.g. pink on XPiratez noses, #259). In 3D repaintFiller borrows the nearest
++		// real colour. Limit this by MCD record when the same colour is visible
++		// elsewhere, e.g. cream on the Triton's consoles. A list replaces the earlier one.
 +		if (const auto& filler = reader["filler"])
 +		{
 +			_filler.clear();
 +			for (const auto& entry : filler.children())
 +			{
 +				std::string dataSet;
-+				std::vector<int> colors;
++				std::vector<int> colors, records;
 +				entry.tryRead("dataSet", dataSet);
 +				entry.tryRead("colors", colors);
-+				for (int color : colors) if (color > 0 && color < 256) _filler[dataSet].insert(color);
++				std::bitset<256> paint;
++				for (int color : colors)
++					if (color > 0 && color < 256) paint.set(color);
++				if (paint.none()) continue;
++				int fallback = 0;
++				entry.tryRead("fallback", fallback);
++				// Only an omitted records key is a wildcard. An empty list selects nothing.
++				const bool specific = !!entry["records"];
++				if (specific) entry.tryRead("records", records);
++				else records.push_back(-1);
++				for (int record : records)
++				{
++					if (record < 0 && specific) continue;
++					auto &part = _filler[dataSet][record];
++					part.colors |= paint;
++					if (fallback > 0 && fallback < 256) part.fallback = (Uint8)fallback;
++				}
 +			}
 +		}
 +
@@ -179956,11 +180106,15 @@ index 000000000..0a54ccbc4
 +		auto found = _turned.find(std::make_pair(dataSet, record));
 +		return found != _turned.end() ? found->second : -1;
 +	}
-+	/// The palette colours a terrain data set's art fills where the map never shows it (`filler:`), or null.
-+	const std::set<int> *getFiller(const std::string &dataSet) const
++	/// A record-specific filler palette takes precedence over the data set default.
++	const Filler *getFiller(const std::string &dataSet, int record = -1) const
 +	{
-+		auto found = _filler.find(dataSet);
-+		return found != _filler.end() ? &found->second : nullptr;
++		const auto found = _filler.find(dataSet);
++		if (found == _filler.end()) return nullptr;
++		const auto &parts = found->second;
++		auto paint = parts.find(record);
++		if (paint == parts.end()) paint = parts.find(-1);
++		return paint == parts.end() ? nullptr : &paint->second;
 +	}
 +	/// The palette's colour groups (a bit each) that are still water on a terrain record's floor (`stillWater:`), or 0.
 +	Uint16 getStillWater(const std::string &dataSet, int record) const

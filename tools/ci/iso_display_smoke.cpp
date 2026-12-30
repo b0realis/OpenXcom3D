@@ -334,6 +334,67 @@ static void checkFloorMarkings(Game &game)
 	std::cout << "ROAD_MARKINGS_OK: both axes, shaded lines, diagonal join and grid\n";
 }
 
+// Build the stock Scout layout with synthetic paint. Each sector is a separate
+// destructible record. The collision fixture is a full block throughout.
+static void checkScoutHull(Game &game)
+{
+	auto &table=const_cast<RuleFirstPerson&>(game.getMod()->getFirstPerson());
+	const auto saved=table;
+	YAML::YamlRootNodeReader rules(YAML::YamlString(
+		"shapes:\n  - { game: '" + Options::getActiveMaster() +
+		"', dataSet: TEST_SCOUT, smallScout: true, records: [0,1,2,3,4,5,6,7,10,16,17,18,19] }\n"),"scout");
+	table.load(rules);
+	SurfaceSet sheet(32,40);
+	MapDataSet set("TEST_SCOUT");
+	set.*member(TileSheet{})=&sheet;
+	for (int i=0; i<27; ++i)
+	{
+		auto *art=sheet.addFrame(i);
+		for (int y=0; y<40; ++y)
+			for (int x=0; x<32; ++x) art->setPixel(x,y,i>=12 ? 247 : 244);
+	}
+	std::vector<std::unique_ptr<MapData>> parts;
+	for (int i=0; i<20; ++i)
+	{
+		parts.emplace_back(new MapData(&set));
+		auto *part=parts.back().get();
+		set.getObjectsRaw()->push_back(part);
+		part->setObjectType(i==9 || i==10 ? O_FLOOR : O_OBJECT);
+		for (int z=0; z<12; ++z) part->setLoftID(2,z);
+		for (int f=0; f<8; ++f)
+			part->setSprite(f,i>=16 ? i+7 : i>=9 ? i-1 : i>=3 && i<=7 && f%2 ? i+9 : i);
+	}
+	FirstPersonView view(&game,128,72,0,0);
+	auto model=[&](int i, int frame=0) {
+		return (view.*member(DoorModel{}))(parts[i].get(),parts[i]->getSprite(frame),false,false);
+	};
+	for (int i=0; i<8; ++i)
+	{
+		const auto *panel=model(i);
+		require(panel && !panel->empty && parts[i]->getLoftID(11)==2,"Lost a Scout panel or changed game geometry");
+		require(!panel->color[23][8][8],"Collision fin above the dome");
+	}
+	require(model(5)->color[3][0][0]==244 && model(5,1)->color[3][0][0]==247,"Scout animation froze");
+	require(model(10)->color[2][8][8] && !model(10)->color[3][8][8],"Scout beacon height");
+	for (int i=16; i<20; ++i)
+	{
+		const auto *leg=model(i);
+		for (const auto &layer : leg->color)
+		{
+			bool present=false;
+			for (auto &row : layer) for (Uint8 color : row) present |= color!=0;
+			require(present,"Disconnected Scout strut");
+		}
+	}
+	// A replacement data set with the same name must keep its own shape.
+	set.getObjectsRaw()->pop_back();
+	FirstPersonView other(&game,128,72,0,0);
+	const auto *custom=(other.*member(DoorModel{}))(parts[0].get(),0,false,false);
+	require(custom && custom->color[23][8][8],"Small Scout override leaked onto custom terrain");
+	set.getObjectsRaw()->clear();
+	table=saved;
+}
+
 // Authored edge pixels, a transport ramp split across three tiles and a
 // chain blast crossing the join between a landing site and a UFO deck.
 static void checkTerrainJoins(Game &game)
@@ -349,6 +410,7 @@ static void checkTerrainJoins(Game &game)
 		lofts[7*16+y]=0xc000;
 		lofts[8*16+y]=y<2 ? 0xffff : 0;
 	}
+	checkScoutHull(game);
 	SurfaceSet sheet(32,40);
 	MapDataSet outside("TEST_OUTSIDE"), ship("TEST_SHIP");
 	outside.*member(TileSheet{})=&sheet;
@@ -414,6 +476,49 @@ static void checkTerrainJoins(Game &game)
 				require(wall->color[12][y][x]==110+i,"#415 wall end wrapped onto the face");
 				require(wall->color[16][y][x]==77 && wall->color[23][y][x]==80,"#415 wall trim shifted");
 			}
+	}
+	// Same sprite, same collision volume. Cream is filler on the sloping
+	// wing but real paint on a console, even in a different animation frame.
+	{
+		auto &table=const_cast<RuleFirstPerson&>(game.getMod()->getFirstPerson());
+		const auto saved=table;
+		YAML::YamlRootNodeReader paint(YAML::YamlString(
+			"filler:\n"
+			"  - { dataSet: TEST_SHIP, records: [2], colors: [32,46,96,97], fallback: 242 }\n"
+			"  - { dataSet: TEST_SHIP, colors: [46] }\n"
+			"  - { dataSet: TEST_SHIP, records: [0], colors: [32] }\n"
+			"  - { dataSet: TEST_SHIP, records: [], colors: [32] }\n"),"hull paint");
+		table.load(paint);
+		require(table.getFiller("TEST_SHIP",1) && table.getFiller("TEST_SHIP",1)->colors.test(46),
+			"Missing data set default on the console");
+		MapData wing(&ship), console(&ship), post(&ship);
+		*ship.getObjectsRaw()={&wing,&console,&post};
+		for (auto *part : {&wing,&console,&post})
+		{
+			part->setObjectType(O_OBJECT);
+			for (int z=0; z<12; ++z) part->setLoftID(2,z);
+			for (int f=0; f<8; ++f) part->setSprite(f,6+f%2);
+		}
+		FirstPersonView view(&game,128,72,0,0);
+		for (int frame : {6,7})
+		{
+			sheet.addFrame(frame);
+			auto *art=sheet.getFrame(frame);
+			for (int y=0; y<40; ++y)
+				for (int x=0; x<32; ++x) art->setPixel(x,y,y>=18 && x<16 ? 32 : 46);
+			art->setPixel(16,6,90+frame);
+			const auto *panel=(view.*member(DoorModel{}))(&console,frame,false,false);
+			const auto *model=(view.*member(DoorModel{}))(&wing,frame,false,false);
+			require(panel && model && panel->color[7][9][3]==32 && model->color[7][9][3]==46,"Shared hull and cabin paint");
+			require(model->color[18][0][0]==90+frame,"Lost the navigation lamp");
+			const auto *pillar=(view.*member(DoorModel{}))(&post,frame,false,false);
+			require(pillar && pillar->color[7][9][3]==242,"Unpainted ramp post");
+			for (const auto &layer : model->color)
+				for (const auto &row : layer)
+					for (Uint8 color : row) require(color && color!=32,"Hole or bright seam on the hull");
+		}
+		ship.getObjectsRaw()->clear();
+		table=saved;
 	}
 	for (int base : {0,8,16})
 	{
@@ -4201,6 +4306,23 @@ static void checkEmplacements(const RuleFirstPerson &table)
 	std::cout << "EMPLACEMENTS_OK fixed views, twins, four-way and side mounts on both grids\n";
 }
 
+static void checkCraftPaint(const RuleFirstPerson &table)
+{
+	for (const char *name : {"TRITON","NEW_TRITON","NEW_POSEIDON"})
+	{
+		const auto *partition=table.getShape(name,44,"xcom2");
+		require(partition && !partition->gameVoxels && !partition->ghost && partition->boxes.size()==1
+			&& partition->boxes.front()==std::array<int,6>{0,0,0,15,0,23},"Cockpit bulkhead covers the cabin");
+		const auto *hull=table.getFiller(name,29);
+		require(hull && hull->colors.test(32) && hull->colors.test(34) && !table.getFiller(name,40),"Hull repaint leaked into the cabin");
+	}
+	const auto *scout=table.getShape("UFO1",5,"xcom1");
+	require(scout && scout->smallScout && !table.getShape("UFO1",9,"xcom1")
+		&& !table.getShape("UFO1",5,"xcom2"),"Scout hull changed the lift or TFTD");
+	const auto *nose=table.getFiller("C_EXT_NOSE",47);
+	require(nose && nose->colors.test(195) && !table.getFiller("PLANE",9),"Lost XPiratez nose paint or Skyranger markings");
+}
+
 // #359. The two Church sprites contain green already. The contrast pass
 // should leave the green highlights alone while retaining normal shading.
 static void checkVoxelHighlights(const std::string &rulesPath)
@@ -4211,6 +4333,7 @@ static void checkVoxelHighlights(const std::string &rulesPath)
 	table.load(rules["firstPerson"]);
 	checkFieldGun(table);
 	checkEmplacements(table);
+	checkCraftPaint(table);
 	const auto belter = table.getUnitLook({"STR_UBER_BELTER", "UBR_BLT.PCK"});
 	require(belter.standard==1 && belter.waistDrawn==2 && belter.arms==(8|16|32), "Belter lost its fitted arm and waist pose");
 	require(table.getUnitLook({"UBR_CBY.PCK"}).arms==8, "Belter pose leaked to another suit");

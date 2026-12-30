@@ -669,14 +669,21 @@ std::unordered_map<const MapData*, std::array<std::vector<bool>, 2>> FirstPerson
 		// inside's ends: the Triton's rear has its engines just past the troop bay, its long nose holds no objects there)
 		if (!insideTiles.empty())
 		{
-			int pastLow = 0, pastHigh = 0;
+			int pastLow = 0, pastHigh = 0, lengthLow = 0, lengthHigh = 0;
 			for (const int index : tiles)
 			{
-				pastLow += alongOf(index) < insideLow ? 1 : 0;
-				pastHigh += alongOf(index) > insideHigh ? 1 : 0;
+				const int alongTile = alongOf(index);
+				pastLow += alongTile < insideLow ? 1 : 0;
+				pastHigh += alongTile > insideHigh ? 1 : 0;
+				lengthLow = std::max(lengthLow, insideLow - alongTile);
+				lengthHigh = std::max(lengthHigh, alongTile - insideHigh);
 			}
 			if (pastHigh >= 2 * pastLow && pastHigh > pastLow) { closedHigh = 1; closedLow = 0; }
 			else if (pastLow >= 2 * pastHigh && pastLow > pastHigh) { closedLow = 1; closedHigh = 0; }
+			// A wide tail can balance a long nose by tile count (TWoTS Triton
+			// and Poseidon). Break a tie only if both length and area agree.
+			else if (closedLow == closedHigh && pastHigh > pastLow && lengthHigh >= 3 && lengthHigh >= 2 * lengthLow) ++closedHigh;
+			else if (closedLow == closedHigh && pastLow > pastHigh && lengthLow >= 3 && lengthLow >= 2 * lengthHigh) ++closedLow;
 		}
 		auto inNose = [&](int index)
 		{
