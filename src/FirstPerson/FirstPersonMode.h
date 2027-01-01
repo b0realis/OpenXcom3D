@@ -62,6 +62,7 @@
 #include "FirstPersonVr.h"
 #include "FirstPersonMapState.h"
 #include "FirstPersonMinimap.h"
+#include "IncomingFire.h"
 
 namespace OpenXcom
 {
@@ -211,7 +212,7 @@ public:
 	/// A reaction shot: with the soldier's akimbo marked, the other hand's gun fires along.
 	static void reactionAkimbo(BattlescapeState *state, BattleAction &action);
 	/// Give the current observer a brief direction cue for a confirmed impact.
-	static void incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source);
+	static void incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source, bool wounded);
 	/// A round or a blow struck a unit: an enemy in sight it did no harm marks the crosshair.
 	static void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefore, int stunBefore);
 	/// A shot, a blow or a blast hurt a unit (setting "Damage numbers"): its numbers to rise over it, if the squad sees it.
@@ -1485,6 +1486,8 @@ private:
 	/// Shows the map camera (or the soldier cam opened from it) in the player's turn on the map, or hides it.
 	void updateMapCamera();
 	FirstPersonMinimap _minimap;
+	IncomingFire _incomingFire;
+	void drawIncomingFire(SDL_Surface *target, Uint32 now) const;
 	bool _minimapKeyHeld = false;
 	void updateMinimap(BattleUnit *unit);
 	void toggleMinimap();

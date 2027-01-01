@@ -1003,8 +1003,8 @@ public:
 	/// When window glass last broke in sight (0 never), for its sound: where (voxels), and how loud (0..1, returned).
 	Uint32 getGlassBreakTick() const { return _glassBreakTick; }
 	float getGlassBreak(float at[3]) const { std::copy(_glassBreakAt, _glassBreakAt + 3, at); return _glassBreakLoudness; }
-	/// Where the last enemy shot came from and when it ended (0 none yet).
-	Uint32 getEnemyShotEnd(double from[3]) const { std::copy(_enemyShotFrom, _enemyShotFrom + 3, from); return _enemyShotEnd; }
+	/// When the last enemy shot ended, to distinguish a nearby melee blow.
+	Uint32 getEnemyShotEnd() const { return _enemyShotEnd; }
 	/// When our own last shot left the muzzle (for the weapon in hand's flash).
 	Uint32 getOwnShotTick() const { return _ownShotTick; }
 	/// The ammo our own last shot fired (null if unknown).
@@ -2509,7 +2509,6 @@ private:
 	double _nearMissDirection[2] = {}; // which way it passed (x, y in the world)
 	bool _nearMissDone = true;         // this shot already whizzed past
 	bool _shotIsEnemy = false;         // the shot in flight is an enemy's
-	double _enemyShotFrom[3] = {};     // where it came from
 	Uint32 _enemyShotEnd = 0;          // when it ended
 	// window glass breaking (see breakGlassAt): the last break heard, for the mode's sound
 	Uint32 _glassBreakTick = 0;        // when (0 never)

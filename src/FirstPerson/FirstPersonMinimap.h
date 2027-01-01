@@ -2,6 +2,7 @@
 #pragma once
 
 #include "../Battlescape/Position.h"
+#include "IncomingFire.h"
 #include <array>
 #include <deque>
 #include <unordered_map>
@@ -26,16 +27,14 @@ public:
 	bool contains(int x, int y) const;
 	void rememberStep(const BattleUnit &unit);
 	void draw(SavedBattleGame &save, const BattleUnit &unit, double x, double y, double yaw, double fov, bool fade, const Projectile *shot = nullptr);
-	void incoming(const BattleUnit &unit, double dx, double dy, int elevation, bool hit);
+	void incoming(const BattleUnit &unit, int dx, int dy, int elevation, bool hit);
 	void invalidate() { _terrain.clear(); _colours[0] = 0; titleLevel = -1; }
 
 private:
 	// Covers the corners of the inset even when turned and foreshortened.
 	static constexpr int Radius = 34, Side = Radius * 2 + 1;
 	int _range = 0, _radius = 0, _anchor = 0;
-	// Store coarse bearings only. There is no contact or shooter location to reveal.
-	struct Cue { unsigned start = 0; int elevation = 0; bool hit = false, active = false; };
-	std::array<Cue, 16> _cues = {};
+	IncomingFire _cues{950, 560}; // Keep the original, shorter inset timings.
 	int _observer = -1;
 	using Cells = std::array<unsigned char, Side * Side>;
 	Cells _cells = {};

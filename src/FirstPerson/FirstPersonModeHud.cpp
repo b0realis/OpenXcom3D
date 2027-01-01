@@ -109,6 +109,76 @@ void FirstPersonMode::toggleNightVision()
 	_state->_map->toggleNightVision();
 }
 
+// Draw on the HUD after the weapon. In particular, the rear arc must stay
+// visible over a raised rifle. The same small canvas serves CPU and GPU.
+void FirstPersonMode::drawIncomingFire(SDL_Surface *target, Uint32 now) const
+{
+	if (!isActive() || _hudHidden || _feedOverlays || !_trackedUnit || _cameraBurstAt ||
+		(!Options::fpsIncomingFire && !Options::fpsNearMissIndicator)) return;
+	const bool indexed = target->format->BytesPerPixel == 1;
+	if (!indexed && target->format->BytesPerPixel != 4) return;
+	const auto ink = [&](int r, int g, int b) -> Uint32 {
+		return indexed ? nearestColor(_state->getPalette(), r, g, b) : SDL_MapRGB(target->format, r, g, b);
+	};
+	// A fixed screen-door pattern gives a soft halo and fade in the original palette.
+	auto put = [&](int x, int y, Uint32 colour, float alpha) {
+		static constexpr int threshold[4][4] = {{0,8,2,10},{12,4,14,6},{3,11,1,9},{15,7,13,5}};
+		if (x < 0 || y < 0 || x >= target->w || y >= target->h || alpha * 16 <= threshold[y&3][x&3] + 0.5f) return;
+		auto *row = static_cast<Uint8 *>(target->pixels) + y * target->pitch;
+		if (indexed) row[x] = static_cast<Uint8>(colour);
+		else reinterpret_cast<Uint32 *>(row)[x] = colour;
+	};
+
+	_incomingFire.forEach(now, [&](double bearing, int elevation, IncomingFire::Kind kind, float opacity)
+	{
+		const bool miss = kind == IncomingFire::NearMiss, wound = kind == IncomingFire::Wounded;
+		if (!(miss ? Options::fpsNearMissIndicator : Options::fpsIncomingFire)) return;
+		const Uint32 edge = ink(33, 12, 12);
+		const Uint32 body = wound ? ink(250, 32, 24) : ink(255, 158, 18);
+		const Uint32 core = wound ? ink(255, 151, 110) : ink(255, 238, 131);
+		const float fade = std::min(1.0f, opacity * 1.6f) * (miss ? 0.52f : 1.0f);
+
+		// In the soldier's current view, forward is up and rear is down.
+		// Evaluate just a small patch around the arc, even on a large display.
+		const double angle = bearing - _view->getYawDegrees() * Pi / 180.0;
+		const float nx = float(std::sin(angle)), ny = -float(std::cos(angle));
+		const float cx = target->w * (0.5f + 0.37f * nx), cy = target->h * (0.5f + 0.325f * ny);
+		const float scale = std::max(1.0f, target->h / 200.0f);
+		const float span = miss ? 13.0f : 18.0f;
+		const int pad = int(std::ceil((span + 3) * scale));
+		for (int y = int(cy) - pad; y <= int(cy) + pad; ++y)
+		{
+			for (int x = int(cx) - pad; x <= int(cx) + pad; ++x)
+			{
+				// Local coordinates along and across the crescent. Taper both
+				// ends, leaving a bright outward point at the centre of a hit.
+				const float u = std::abs((x-cx)*ny - (y-cy)*nx) / scale;
+				if (u > span) continue;
+				const float v = ((x-cx)*nx + (y-cy)*ny) / scale;
+				const float taper = 1.0f - u*u / (span*span);
+				const float tip = miss ? 0.0f : std::max(0.0f, 3.5f - u);
+				const float d = std::abs(v + 4*(1-taper) - tip/2) - tip/2 - (miss ? 0.8f : 1.9f)*taper;
+				if (d <= 0) put(x, y, !miss && (v > 1 || (u < 4 && v >= 0)) ? core : body, fade);
+				else if (d <= 0.9f) put(x, y, edge, fade);
+				else if (d < 5 && !miss) put(x, y, body, fade * taper * (5-d) * 0.095f);
+			}
+		}
+
+		// This second, smaller mark stays upright when the soldier turns.
+		if (elevation)
+		{
+			const int step = std::max(1, int(std::lround(scale)));
+			const int x0 = int(std::lround(cx - nx*10*scale)), y0 = int(std::lround(cy - ny*10*scale));
+			for (int y = -3*step; y <= 3*step; ++y)
+				for (int x = -4*step; x <= 4*step; ++x)
+				{
+					const int d = std::abs(elevation*y - std::abs(x) + 2*step);
+					if (d <= 2*step) put(x0+x, y0+y, d < step && std::abs(x) <= 3*step ? core : edge, fade);
+				}
+		}
+	});
+}
+
 /**
  * The compass (setting "Compass"), top right: a disc that turns as you turn under a fixed arrow
  * on top of it, which shows your heading; the letters of the compass go round with the disc. A

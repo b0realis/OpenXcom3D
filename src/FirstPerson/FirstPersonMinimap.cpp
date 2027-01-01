@@ -147,18 +147,12 @@ void FirstPersonMinimap::survey(SavedBattleGame &save, const Position &centre)
 	_centre = centre;
 }
 
-// A burst in one direction refreshes a single cue. A near miss cannot dim
-// a fresh hit. Never keep a pointer to a projectile or its origin.
-void FirstPersonMinimap::incoming(const BattleUnit &unit, double dx, double dy, int elevation, bool hit)
+void FirstPersonMinimap::incoming(const BattleUnit &unit, int dx, int dy, int elevation, bool hit)
 {
 	if (!Options::fpsMinimapAlerts || !Options::fpsMinimap || unit.getFaction() != FACTION_PLAYER || (dx == 0 && dy == 0)) return;
-	if (_observer != unit.getId()) _cues = {};
+	if (_observer != unit.getId()) _cues.clear();
 	_observer = unit.getId();
-	const unsigned now = SDL_GetTicks();
-	const int sector = int(std::lround(std::atan2(dy,dx) * 8 / Pi)) & 15;
-	auto &cue = _cues[sector];
-	if (!hit && cue.active && cue.hit && now - cue.start < 950) return;
-	cue = { now, elevation, hit, true };
+	_cues.note(dx, dy, elevation, hit ? IncomingFire::Absorbed : IncomingFire::NearMiss, SDL_GetTicks());
 }
 
 // Project a local floor plan into the inset. X and Y are the interpolated
@@ -341,7 +335,7 @@ void FirstPersonMinimap::draw(SavedBattleGame &save, const BattleUnit &unit, dou
 	// Only currently visible armed grenades. Consult neither an unseen tile's
 	// inventory nor the destination of a throw. Drop the symbol as sight is lost.
 	const unsigned now = SDL_GetTicks();
-	if (!Options::fpsMinimapAlerts || _observer != unit.getId()) _cues = {};
+	if (!Options::fpsMinimapAlerts || _observer != unit.getId()) _cues.clear();
 	_observer = unit.getId();
 	if (Options::fpsMinimapAlerts)
 	{
@@ -362,29 +356,25 @@ void FirstPersonMinimap::draw(SavedBattleGame &save, const BattleUnit &unit, dou
 
 		// Project each direction into the same tilted plane as the map. Stop
 		// just inside its border, measured from the offset player arrow.
-		for (int i = 0; i < 16; ++i)
+		_cues.forEach(now, [&](double bearing, int z, IncomingFire::Kind kind, float opacity)
 		{
-			auto &cue = _cues[i];
-			if (!cue.active) continue;
-			const unsigned elapsed = now - cue.start, life = cue.hit ? 950 : 560;
-			if (elapsed >= life) { cue.active = false; continue; }
-			const double a = angle + i*Pi/8;
+			const bool hit = kind != IncomingFire::NearMiss;
+			const double a = angle + bearing;
 			const double vx = std::cos(a), vy = std::sin(a)*rise/scale;
 			const double k = 1.0/std::max(std::abs(vx)/(w/2-5), std::abs(vy)/(vy < 0 ? anchor-5 : h-anchor-6));
 			const int px = w/2 + int(std::lround(k*vx)), py = anchor + int(std::lround(k*vy));
-			const int z = cue.elevation;
 			const int bright = z > 0 ? Pink : z < 0 ? DeepRed : Red;
 			const int dim = z > 0 ? DimPink : z < 0 ? DimDeep : DimRed;
-			const Uint8 colour = ink[elapsed*4 >= life*3 ? Faint : cue.hit && elapsed*2 < life ? bright : dim];
+			const Uint8 colour = ink[opacity <= 0.25f ? Faint : hit && opacity > 0.5f ? bright : dim];
 			const double heading = std::atan2(vy,vx);
-			const int length = cue.hit ? 4 : 3;
+			const int length = hit ? 4 : 3;
 			for (int side : {-1,1})
 			{
 				const double arm = heading + side*0.68;
 				stroke(px,py,px-int(std::lround(length*std::cos(arm))),py-int(std::lround(length*std::sin(arm))),
 					[&](int u, int v) {
 						put(u,v,colour);
-						if (cue.hit) put(u-int(std::lround(std::cos(heading))),v-int(std::lround(std::sin(heading))),colour);
+						if (hit) put(u-int(std::lround(std::cos(heading))),v-int(std::lround(std::sin(heading))),colour);
 					});
 			}
 			if (z)
@@ -394,7 +384,7 @@ void FirstPersonMinimap::draw(SavedBattleGame &save, const BattleUnit &unit, dou
 				put(at-1,py+up,colour);
 				put(at+1,py+up,colour);
 			}
-		}
+		});
 	}
 	// A black keyline keeps the yellow chevron legible over doors and walls.
 	const double heading = std::atan2(fy*rise,fx*scale);

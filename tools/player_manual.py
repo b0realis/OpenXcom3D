@@ -262,7 +262,7 @@ CHAPTERS = [
      'Choose how much the camera moves during a shot and how much information stays on the screen afterwards. The same projectile camera settings apply to both isometric views.',
      'ufo_quick_death_card.png', 'Fred Katunda has the view now. The small red image belongs to Ondrej, the soldier from “Read the soldier’s display”.', [
          ('Steady camera', 'Under Options → Advanced → OXC → Battlescape, set Projectile camera to Fixed to keep the view still. Hold Alt when confirming a shot for a single fixed action.'),
-         ('Track a burst', 'Smart leaves visible targets in place. For a distant target it moves once and returns once. Pan to keep the new view. Classic follows individual rounds.'),
+         ('Track a burst', 'Smart follows single shots that leave the screen and holds the target during bursts. It shows off-screen explosions and the final impact, then returns once unless you pan or change floors. Classic tracks each round.'),
          ('Read the log', 'Ctrl+H opens hit history. Ctrl+Alt+H opens the turn diary. On Deck press R5 for hit history. Detailed hit log distinguishes knockouts, kills and obliterations.'),
          ('Kill feed', 'The feed clears camera cards and readiness bars. It names allies and civilians when the mod supplies a type. Gold Zs mean a knockout.'),
          ('Aftermath', 'Gore offers Basic stains, spray and charring. Add underwater blood with +Water, visor splashes with +Lens or both with All. Check the floor below for fallen bodies.'),

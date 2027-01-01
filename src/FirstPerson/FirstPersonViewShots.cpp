@@ -2785,7 +2785,7 @@ void FirstPersonView::finishShot()
 	}
 	if (_lastProjectile && _shotIsEnemy)
 	{
-		_enemyShotEnd = SDL_GetTicks(); // (a hit on our soldier right now came from _enemyShotFrom)
+		_enemyShotEnd = SDL_GetTicks();
 	}
 	if (_lastProjectile && !_lastProjectileThrown && !flyingOn && _shotTrail == TRAIL_BEAM)
 	{
@@ -2904,10 +2904,6 @@ void FirstPersonView::beginShot(Projectile *projectile)
 	}
 	_shotIsEnemy = !ownShot && !_lastProjectileThrown;
 	_nearMissDone = !_shotIsEnemy;
-	if (_shotIsEnemy)
-	{
-		for (int axis = 0; axis < 3; ++axis) _enemyShotFrom[axis] = origin[axis];
-	}
 	// The game's path, from its first voxel to its last.
 	const Position landsAt = projectile->getPosition(100000);
 	for (int axis = 0; axis < 3; ++axis) _shotFrom[axis] = origin[axis];

@@ -148,7 +148,7 @@ void require(bool condition,const char *message){if(!condition)throw std::runtim
 namespace impact {
 enum class CorpseEffect { Normal, Acid, Dissolve, Electric };
 enum { BA_HIT=1, BA_SNAPSHOT, BA_AUTOSHOT, BA_AIMEDSHOT, BA_LAUNCH, BT_MELEE, STATUS_DEAD=42, DT_STUN, DT_SMOKE, DT_NONE, ObliterationDamageLeast=50 };
-namespace Options { bool fpsObliterationGore=true, fpsMinimapAlerts=true; int fpsMinimap=2; }
+namespace Options { bool fpsObliterationGore=true, fpsMinimapAlerts=true, fpsIncomingFire=false; int fpsMinimap=2; }
 struct BattleUnit {
     int id, hp=200, overkill=0;
     Stats stats{200};
@@ -182,12 +182,13 @@ const RuleItem *acidItem=nullptr;
 bool scriptedAcid(const SavedBattleGame *,const RuleItem *item){return item && item==acidItem;}
 struct BattleActionAttack { BattleUnit *attacker; BattleItem *damage_item,*weapon_item=nullptr; int type=0; };
 int damage=0,soft=0,full=0,alerts=0;
+bool wounded=false;
 CorpseEffect last=CorpseEffect::Normal;
 int lastHealthDamage(){return damage;}
 double overKillShare(double n){return n;}
 bool overkillHeldBack(const SavedBattleGame*,const RuleDamageType*,int){return false;}
 struct FirstPersonMode {
-    static void incomingHit(BattlescapeState*,const BattleUnit*,const BattleUnit*){++alerts;}
+    static void incomingHit(BattlescapeState*,const BattleUnit*,const BattleUnit*,bool lostHP){++alerts;wounded=lostHP;}
     static void fatalShotEffect(BattlescapeState*,const BattleUnit*,CorpseEffect effect){last=effect;}
     static void unitObliteratedSoftly(BattlescapeState*,BattleUnit*,Position,const RuleDamageType*,BattleUnit*,const BattleItem*,bool){++soft;}
     static void unitObliterated(BattlescapeState*,BattleUnit*,Position,const RuleDamageType*){++full;}
@@ -209,12 +210,21 @@ void test(){
     };
     auto reset=[&]{shotStarted();a={1};b={2};soft=full=0;attack.damage_item=&primary;last=CorpseEffect::Normal;};
     reset();attack.type=BA_SNAPSHOT;hit(a,0);
-    require(alerts==1,"Absorbed shot lost its bearing");
+    require(alerts==1&&!wounded,"Minimap-only: absorbed shot lost its bearing");
     primary.rules.type.direct=false;hit(a,1);primary.rules.type.direct=true;
     attack.type=BA_HIT;hit(a,1);
     Options::fpsMinimapAlerts=false;attack.type=BA_AUTOSHOT;hit(a,1);
     Options::fpsMinimapAlerts=true;Options::fpsMinimap=0;hit(a,1);
     require(alerts==1,"Blast, melee or disabled minimap showed a bearing");
+    Options::fpsIncomingFire=true;hit(a,1);
+    require(alerts==2&&wounded,"HUD-only: missing wounding shot");
+    Options::fpsMinimapAlerts=false;attack.type=BA_AIMEDSHOT;hit(a,0);
+    require(alerts==3&&!wounded,"HUD-only: missing armour hit");
+    Options::fpsMinimapAlerts=true;Options::fpsMinimap=2;attack.type=BA_LAUNCH;hit(a,1);
+    require(alerts==4&&wounded,"Both displays should share one hit event");
+    primary.rules.type.direct=false;hit(a,1);primary.rules.type.direct=true;
+    attack.type=BA_HIT;hit(a,1);
+    require(alerts==4,"Melee or blast triggered incoming fire");
     Options::fpsMinimap=2;attack.type=0;
     reset();hit(a,69);require(!soft,"Raw damage bypassed threshold");
     hit(a,1);require(!soft,"Unrelated hits accumulated");

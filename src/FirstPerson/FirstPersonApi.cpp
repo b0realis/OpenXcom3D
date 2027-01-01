@@ -1813,6 +1813,8 @@ void createOptions(std::vector<OptionInfo> &options)
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsCompass", &fpsCompass, true, "STR_FPS_COMPASS", category));
 	// ...and round it, what a step each way costs in time units (and a level up or down, and a turn).
 	options.push_back(OptionInfo(OPTION_OTHER, "fpsCompassCosts", &fpsCompassCosts, false, "STR_FPS_COMPASS_COSTS", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsIncomingFire", &fpsIncomingFire, true, "STR_FPS_INCOMING_FIRE", category));
+	options.push_back(OptionInfo(OPTION_OTHER, "fpsNearMissIndicator", &fpsNearMissIndicator, false, "STR_FPS_NEAR_MISS_INDICATOR", category));
 	// Moving: free walking or tile by tile (0 free, 1 tiles: a key press walks one tile), walking
 	// speed in tiles per second (1 to 8; every tile still costs its time units),
 	// the view bobbing with the steps, time units a flying soldier pays per level up or down
@@ -2720,9 +2722,9 @@ void unitHitLanded(SavedBattleGame *save, BattleUnit *unit, const Position &rela
 	}
 	// Use the confirmed impact, including absorbed hits. Bleeding, fire ticks
 	// and blast damage have no reliable incoming shot bearing.
-	if (Options::fpsMinimapAlerts && Options::fpsMinimap && type->isDirect() &&
+	if ((Options::fpsIncomingFire || (Options::fpsMinimapAlerts && Options::fpsMinimap)) && type->isDirect() &&
 		(attack.type == BA_SNAPSHOT || attack.type == BA_AIMEDSHOT || attack.type == BA_AUTOSHOT || attack.type == BA_LAUNCH))
-		FirstPersonMode::incomingHit(save->getBattleState(), unit, attack.attacker);
+		FirstPersonMode::incomingHit(save->getBattleState(), unit, attack.attacker, unit->getHealth() < healthBefore);
 	const bool pellets = attack.damage_item && type->isDirect() && attack.type != BA_HIT
 		&& attack.damage_item->getRules()->getShotgunPellets() > 0;
 	ShotHits single{ unit->getId(), -1, -1, healthBefore };

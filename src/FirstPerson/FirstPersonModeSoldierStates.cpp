@@ -102,12 +102,16 @@ public:
 
 // Only the soldier behind the camera feels the impact. A hidden shooter
 // gives a rough direction, never a floor, range or target marker.
-void FirstPersonMode::incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source)
+void FirstPersonMode::incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source, bool wounded)
 {
 	auto *mode = state ? state->_firstPerson : nullptr;
-	if (!mode || !mode->isActive() || mode->_trackedUnit != target || !source || source == target || !target) return;
+	if (!mode || !mode->isActive() || mode->_trackedUnit != target || !source || source == target ||
+		!target || target->getFaction() != FACTION_PLAYER) return;
 	const Position from = source->getPosition() - target->getPosition();
-	mode->_minimap.incoming(*target, from.x, from.y, source->getVisible() ? from.z : 0, true);
+	const int elevation = source->getVisible() ? from.z : 0;
+	mode->_minimap.incoming(*target, from.x, from.y, elevation, true);
+	if (Options::fpsIncomingFire && !mode->_hudHidden)
+		mode->_incomingFire.note(from.x, from.y, elevation, wounded ? IncomingFire::Wounded : IncomingFire::Absorbed, SDL_GetTicks());
 }
 
 /**
@@ -128,6 +132,9 @@ void FirstPersonMode::checkNearMiss()
 	{
 		const auto &from = _view->nearMissBearing();
 		_minimap.incoming(*_trackedUnit, from.x, from.y, std::abs(from.z) >= 5 ? from.z : 0, false);
+		// Local travel gives a bearing, but a rising round need not come from a lower floor.
+		if (Options::fpsNearMissIndicator && !_hudHidden && _trackedUnit->getFaction() == FACTION_PLAYER)
+			_incomingFire.note(from.x, from.y, 0, IncomingFire::NearMiss, nearMissTick);
 	}
 
 	// Which way it passed, from the eye (on the map's x and y), as an angle from where the view
@@ -229,6 +236,7 @@ void FirstPersonMode::checkHurt(BattleUnit *unit, Uint32 now)
 	if (_cameraBurstAt && unit == _trackedUnit)
 	{
 		_view->clearHurt();
+		_incomingFire.clear();
 		_view->setVignette(0.0f);
 		if (!_afterFallStart) _view->setTint(0.0f);
 		_hurtStart = 0;
@@ -253,15 +261,12 @@ void FirstPersonMode::checkHurt(BattleUnit *unit, Uint32 now)
 		_hurtAmount = std::clamp((_lastHealth - health) / 12.0f + 0.3f, 0.3f, 0.85f);
 		_view->addShake(1.0f + _hurtAmount * 2.0f);
 
-		// Where it came from: the enemy shot that ended less than 0.8 seconds ago, or else an
-		// alien striking us in melee (a hard jolt and blood over the view): one right beside us
+		// Ranged bearings come only from confirmed hits. Retain the close combat
+		// jolt and blood if there was no recent shot and an alien is right beside us
 		// on the same level (any tile of a big one's footprint) that is aiming, which the game
-		// has an attacker do from the blow until its hit has played out (MeleeAttackBState,
-		// ExplosionBState). Anything else (a fall, fire, bleeding) has no direction. The point
-		// is in voxels: the shot's origin, or the middle of the alien's tile at half a level's
-		// height.
+		// has an attacker do until the blow has played out.
 		double hurtFrom[3];
-		const Uint32 enemyShotEnd = _view->getEnemyShotEnd(hurtFrom);
+		const Uint32 enemyShotEnd = _view->getEnemyShotEnd();
 		const bool fromShot = enemyShotEnd && now - enemyShotEnd < 800;
 		const BattleUnit *attacker = nullptr;
 		if (!fromShot)
@@ -290,7 +295,7 @@ void FirstPersonMode::checkHurt(BattleUnit *unit, Uint32 now)
 
 		// The arc towards it (none if we don't know where it came from), with blood for melee or
 		// a heavy hit; melee also knocks the view aside, left or right (by the time), and up.
-		_view->showHurt(fromShot || attacker ? hurtFrom : nullptr, _hurtAmount, attacker || _hurtAmount > 0.55f);
+		_view->showHurt(attacker ? hurtFrom : nullptr, _hurtAmount, attacker || _hurtAmount > 0.55f);
 		if (attacker)
 		{
 			_view->addShake(2.5f);

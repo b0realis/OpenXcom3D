@@ -599,6 +599,7 @@ void FirstPersonMode::updateCamera(BattleUnit *unit, bool canMove, double elapse
 		// A different unit (newly selected, or the view was just switched on): look through it,
 		// the way it faces, from the middle of its tile.
 		_trackedUnit = unit;
+		_incomingFire.clear(); // The previous soldier's bearings belong to them.
 		_unsafeDirection = -1; // A drop needs this soldier's own confirmation.
 		_unsafeConfirmed = false;
 		_view->setCameraUnit(unit);

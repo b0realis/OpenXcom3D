@@ -171,10 +171,10 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..ca769f099
+index 000000000..ffb72a9dd
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
-@@ -0,0 +1,998 @@
+@@ -0,0 +1,1002 @@
 +en-GB:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FPS_ARMOR_NORMAL: "Standard armour"
@@ -257,6 +257,10 @@ index 000000000..ca769f099
 +  STR_FPS_SIDESTEP_FACE_VIEW_DESC: "With Turning costs TU. YES: before a sidestep you turn to face where you look; a step back is a sidestep side-on."
 +  STR_FPS_TURN_COST_DESC: "YES: looking past 45 degrees turns you, at the game's TU cost."
 +  STR_FPS_COMPASS: "Compass"
++  STR_FPS_INCOMING_FIRE: "Incoming fire indicator"
++  STR_FPS_INCOMING_FIRE_DESC: "In first person, red means HP lost and amber means no HP lost. A small arrow shows a visible shooter's higher or lower floor."
++  STR_FPS_NEAR_MISS_INDICATOR: "Near-miss indicator"
++  STR_FPS_NEAR_MISS_INDICATOR_DESC: "A faint amber arc points towards a passing shot for a moment. Works independently of the hit indicator and minimap."
 +  STR_FPS_COMPASS_DESC: "A compass at the top right (with Turning costs TU: what looking further costs)."
 +  STR_FPS_COMPASS_COSTS: "Compass: step costs"
 +  STR_FPS_COMPASS_COSTS_DESC: "Round the compass: the time units a step each way costs (top: forward), the climb arrows' and a turn's. Grey: you can't pay."
@@ -623,7 +627,7 @@ index 000000000..ca769f099
 +  STR_FPS_ISO_SMOOTH_FOCUS_DESC: "Glide between units and events. Off jumps straight to the action. Manual scrolling stays smooth."
 +  STR_FPS_ISO_SHOT_CAMERA: "3DIso shot camera"
 +  STR_FPS_PROJECTILE_CAMERA: "Projectile camera"
-+  STR_FPS_PROJECTILE_CAMERA_DESC: "Smart frames a distant target once per burst. Fixed stays put. Classic follows rounds. Hold Alt when firing to stay put."
++  STR_FPS_PROJECTILE_CAMERA_DESC: "Smart follows single shots and holds bursts steady. Classic tracks each round. Fixed or Alt keeps the view still."
 +  STR_FPS_CAMERA_SMART: "Smart"
 +  STR_FPS_CAMERA_FIXED: "Fixed"
 +  STR_FPS_CAMERA_CLASSIC: "Classic"
@@ -646,7 +650,7 @@ index 000000000..ca769f099
 +  STR_FPS_ISO_EMPTY_CURSOR_DESC: "Show three red lines only beyond the map or on unexplored tiles you cannot walk on. All other tiles keep the box."
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
 +  STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
-+  STR_FPS_ISO_SHOT_CAMERA_DESC: "Zoom in for a shot. Smart holds one frame for the burst. Classic can track each round. Fixed or Alt skips the zoom."
++  STR_FPS_ISO_SHOT_CAMERA_DESC: "Zoom in for a shot. Smart follows single shots and holds bursts steady. Classic can track each round. Fixed or Alt skips the zoom."
 +  STR_FPS_ISO_FLIGHT_QUICK: "Quick"
 +  STR_FPS_ISO_FLIGHT_SMOOTH: "Smooth"
 +  STR_FPS_ISO_EFFECTS: "3DIso 3D effects"
@@ -1175,10 +1179,10 @@ index 000000000..ca769f099
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..d2e42f2c3
+index 000000000..e946c40ac
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
-@@ -0,0 +1,1036 @@
+@@ -0,0 +1,1040 @@
 +en-US:
 +  STR_OPENXCOM: "OpenXcom3D"
 +  STR_FPS_ARMOR_NORMAL: "Standard armor"
@@ -1263,6 +1267,10 @@ index 000000000..d2e42f2c3
 +  STR_FPS_SIDESTEP_FACE_VIEW_DESC: "With Turning costs TU. YES: before a sidestep you turn to face where you look; a step back is a sidestep side-on."
 +  STR_FPS_TURN_COST_DESC: "YES: looking past 45 degrees turns you, at the game's TU cost."
 +  STR_FPS_COMPASS: "Compass"
++  STR_FPS_INCOMING_FIRE: "Incoming fire indicator"
++  STR_FPS_INCOMING_FIRE_DESC: "In first person, red means HP lost and amber means no HP lost. A small arrow shows a visible shooter's higher or lower floor."
++  STR_FPS_NEAR_MISS_INDICATOR: "Near-miss indicator"
++  STR_FPS_NEAR_MISS_INDICATOR_DESC: "A faint amber arc points towards a passing shot for a moment. Works independently of the hit indicator and minimap."
 +  STR_FPS_COMPASS_DESC: "A compass at the top right (with Turning costs TU: what looking further costs)."
 +  STR_FPS_COMPASS_COSTS: "Compass: step costs"
 +  STR_FPS_COMPASS_COSTS_DESC: "Round the compass: the time units a step each way costs (top: forward), the climb arrows' and a turn's. Grey: you can't pay."
@@ -1642,7 +1650,7 @@ index 000000000..d2e42f2c3
 +  STR_FPS_ISO_SMOOTH_FOCUS_DESC: "Glide between units and events. Off jumps straight to the action. Manual scrolling stays smooth."
 +  STR_FPS_ISO_SHOT_CAMERA: "3DIso shot camera"
 +  STR_FPS_PROJECTILE_CAMERA: "Projectile camera"
-+  STR_FPS_PROJECTILE_CAMERA_DESC: "Smart frames a distant target once per burst. Fixed stays put. Classic follows rounds. Hold Alt when firing to stay put."
++  STR_FPS_PROJECTILE_CAMERA_DESC: "Smart follows single shots and holds bursts steady. Classic tracks each round. Fixed or Alt keeps the view still."
 +  STR_FPS_CAMERA_SMART: "Smart"
 +  STR_FPS_CAMERA_FIXED: "Fixed"
 +  STR_FPS_CAMERA_CLASSIC: "Classic"
@@ -1665,7 +1673,7 @@ index 000000000..d2e42f2c3
 +  STR_FPS_ISO_EMPTY_CURSOR_DESC: "Show three red lines only beyond the map or on unexplored tiles you cannot walk on. All other tiles keep the box."
 +  STR_FPS_ISO_SMOOTH: "3DIso smooth transitions"
 +  STR_FPS_ISO_SMOOTH_DESC: "YES: a level's floors glide in and dissolve, and the art cross-fades when switched or turned. NO: all at once, as the map does."
-+  STR_FPS_ISO_SHOT_CAMERA_DESC: "Zoom in for a shot. Smart holds one frame for the burst. Classic can track each round. Fixed or Alt skips the zoom."
++  STR_FPS_ISO_SHOT_CAMERA_DESC: "Zoom in for a shot. Smart follows single shots and holds bursts steady. Classic can track each round. Fixed or Alt skips the zoom."
 +  STR_FPS_ISO_FLIGHT_QUICK: "Quick"
 +  STR_FPS_ISO_FLIGHT_SMOOTH: "Smooth"
 +  STR_FPS_ISO_EFFECTS: "3DIso 3D effects"
@@ -51080,7 +51088,7 @@ index 365e012fa..2f7d4751e 100644
  
  }
 diff --git a/src/Battlescape/ExplosionBState.cpp b/src/Battlescape/ExplosionBState.cpp
-index ff9973e6f..1068d0103 100644
+index ff9973e6f..6e322b274 100644
 --- a/src/Battlescape/ExplosionBState.cpp
 +++ b/src/Battlescape/ExplosionBState.cpp
 @@ -31,6 +31,7 @@
@@ -51111,7 +51119,7 @@ index ff9973e6f..1068d0103 100644
  				if (i > 0 && i % counter == 0)
  				{
  					frameDelay++;
-@@ -256,9 +263,16 @@ void ExplosionBState::init()
+@@ -256,9 +263,18 @@ void ExplosionBState::init()
  				explosionSpeed = 1; // maximum animation speed for long chain terrain explosions
  			}
  			_parent->setStateInterval(std::max(1, explosionSpeed));
@@ -51125,11 +51133,13 @@ index ff9973e6f..1068d0103 100644
  			// explosion sound
  			_parent->playSound(sound);
 -			if (_parent->getMap()->getFollowProjectile() || _explosionCounter > 0)
++			if (!_tile && action != BA_SELF_DESTRUCT)
++				_parent->getMap()->projectileCamera().landed(_center, true);
 +			if (_parent->getMap()->getFollowProjectile() || (_explosionCounter > 0 && !_parent->getMap()->projectileCamera().steady()))
  			{
  				_parent->getMap()->getCamera()->centerOnPosition(_center.toTile(), false);
  			}
-@@ -273,7 +287,12 @@ void ExplosionBState::init()
+@@ -273,7 +289,12 @@ void ExplosionBState::init()
  	{
  		_parent->getSave()->getTileEngine()->hit(_attack, _center, _power, _damageType, range, _terrainMeleeTilePart);
  
@@ -51143,15 +51153,17 @@ index ff9973e6f..1068d0103 100644
  		int anim = -1;
  		int animFrames = -1;
  		int sound = -1;
-@@ -349,6 +368,7 @@ void ExplosionBState::init()
+@@ -349,7 +370,8 @@ void ExplosionBState::init()
  		if (anim != -1)
  		{
  			Explosion *explosion = new Explosion(_center, anim, 0, false, (_hit || _psi), animFrames); // Don't burn the tile
+-			_parent->getMap()->getExplosions()->push_back(explosion);
 +			explosion->setMiss(miss && (_hit || _psi)); // (OpenXcom3D: a blow or psi attack that missed: no sparks in 3D)
- 			_parent->getMap()->getExplosions()->push_back(explosion);
++			_parent->getMap()->addHitAnimation(explosion);
  		}
  		if (_parent->getMap()->getFollowProjectile())
-@@ -469,6 +489,10 @@ void ExplosionBState::explode()
+ 		{
+@@ -469,6 +491,10 @@ void ExplosionBState::explode()
  		_parent->getSave()->removeItem(_attack.damage_item);
  	}
  
@@ -51162,7 +51174,7 @@ index ff9973e6f..1068d0103 100644
  	_parent->popState();
  
  	// check for terrain explosions
-@@ -493,4 +517,37 @@ void ExplosionBState::explode()
+@@ -493,4 +519,37 @@ void ExplosionBState::explode()
  	}
  }
  
@@ -51256,7 +51268,7 @@ index 2d58c0316..0a950f38e 100644
  	{
  		sprite->blitNShade(_dest, x, y, 16);
 diff --git a/src/Battlescape/Map.cpp b/src/Battlescape/Map.cpp
-index 3665cd199..0a6aba539 100644
+index 3665cd199..5c86de00c 100644
 --- a/src/Battlescape/Map.cpp
 +++ b/src/Battlescape/Map.cpp
 @@ -17,6 +17,7 @@
@@ -51347,7 +51359,7 @@ index 3665cd199..0a6aba539 100644
  
  	Tile *t;
  
-@@ -356,14 +338,198 @@ void Map::draw()
+@@ -356,16 +338,200 @@ void Map::draw()
  		}
  	}
  
@@ -51402,8 +51414,7 @@ index 3665cd199..0a6aba539 100644
 +	// we use colour 15 because that actually corresponds to the colour we DO want in all variations of the xcom and tftd palettes.
 +	// Note: un-hardcoded the color from 15 to ruleset value, default 15
 +	if (!overlayOnly && !nothingDrawn)
- 	{
--		drawTerrain(this);
++	{
 +		ShaderDrawFunc(
 +			[](Uint8& dest, Uint8 color)
 +			{
@@ -51415,7 +51426,8 @@ index 3665cd199..0a6aba539 100644
 +	}
 +	_ownPictureStale = overlayOnly || nothingDrawn;
 +	if (!_hiddenMovementShown) // (OpenXcom3D: see above)
-+	{
+ 	{
+-		drawTerrain(this);
 +		if (nothingDrawn)
 +		{
 +			_maskPass = 4; // (the camera following a shot, as the drawing moves it, and nothing drawn: see drawTerrain)
@@ -51478,7 +51490,7 @@ index 3665cd199..0a6aba539 100644
 +		if (explosion->isBig()) return true;
 +		const Tile *tile = _save->getTile(explosion->getPosition().toTile());
 +		if (tile && tile->getVisible()) return true;
- 	}
++	}
 +	return false;
 +}
 +
@@ -51535,9 +51547,9 @@ index 3665cd199..0a6aba539 100644
 +		{
 +			if (Bayer[y & 3][x & 3] >= taken) row[x] = 0;
 +		}
-+	}
-+}
-+
+ 	}
+ }
+ 
 +/**
 + * (OpenXcom3D) The map, and over it the hidden movement screen's veil while the two dissolve into each other (see draw).
 + */
@@ -51545,9 +51557,11 @@ index 3665cd199..0a6aba539 100644
 +{
 +	InteractiveSurface::blit(surface);
 +	if (_hiddenVeilShown && _hiddenShare < 1.0 && _hiddenVeil && _visible && !_hidden) _hiddenVeil->blit(surface);
- }
- 
++}
++
  void Map::refreshAIProgress(int progress)
+ {
+ 	if (_save->getSide() == FACTION_NEUTRAL)
 @@ -388,11 +554,13 @@ void Map::refreshAIProgress(int progress)
  void Map::setPalette(const SDL_Color *colors, int firstcolor, int ncolors)
  {
@@ -51753,7 +51767,7 @@ index 3665cd199..0a6aba539 100644
  	_isAltPressed = _game->isAltPressed(true);
  	_isCtrlPressed = _game->isCtrlPressed(true);
  	int frameNumber = 0;
-@@ -758,8 +1072,44 @@ void Map::drawTerrain(Surface *surface)
+@@ -758,8 +1072,58 @@ void Map::drawTerrain(Surface *surface)
  
  	NumberText *_numWaypid = 0;
  
@@ -51790,6 +51804,20 @@ index 3665cd199..0a6aba539 100644
 +		bulletsBeside.push_back(span);
 +	}
 +
++	// A hit can outlive its projectile. Only the main picture owns the camera.
++	// 3DIso supplies its rotated projection separately, before drawing the overlay.
++	if (!_ownPictureHidden && !_maskPass && _projectileCamera.mode == ProjectileCamera::Smart)
++	{
++		updateProjectileCamera([this](const Position &voxel)
++		{
++			Position point;
++			_camera->convertVoxelToScreen(voxel, &point);
++			int left = 0, top = 0, right = getWidth(), bottom = _visibleMapHeight;
++			_camera->viewWindow(left, top, right, bottom);
++			return point.x >= left && point.x < right && point.y >= top && point.y < bottom;
++		});
++	}
++
  	// if we got bullet, get the highest x and y tiles to draw it on
 -	if (_projectile && _explosions.empty())
 +	// (OpenXcom3D: not one that landed while the rest of its shot flies on: it's gone; and drawn
@@ -51799,23 +51827,11 @@ index 3665cd199..0a6aba539 100644
  	{
  		int part = _projectile->getItem() ? 0 : BULLET_SPRITES-1;
  		for (int i = 0; i <= part; ++i)
-@@ -788,12 +1138,30 @@ void Map::drawTerrain(Surface *surface)
+@@ -788,12 +1152,18 @@ void Map::drawTerrain(Surface *surface)
  		// if the projectile is outside the viewport - center it back on it
  		_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
  
 -		if (_projectileInFOV && _followProjectile)
-+		// 3DIso tests its own rotated projection before drawing this map's overlay.
-+		if (!_ownPictureHidden && _projectileInFOV && needsProjectileFocus())
-+		{
-+			const Position aim = _projectileCamera.target;
-+			Position point;
-+			_camera->convertVoxelToScreen(aim.toVoxel() + Position(8, 8, 12), &point);
-+			int left = 0, top = 0, right = surface->getWidth(), bottom = _visibleMapHeight;
-+			_camera->viewWindow(left, top, right, bottom);
-+			const int level = _camera->getViewLevel();
-+			const bool shown = _camera->getShowSingleLayer() ? aim.z == level : aim.z <= level || _camera->getShowAllLayers();
-+			frameProjectile(shown && point.x >= left && point.x < right && point.y >= top && point.y < bottom);
-+		}
 +		if (_projectileInFOV && getFollowProjectile())
  		{
 +			// (OpenXcom3D: with the map in a window of the screen, the window's edges and middle; else the screen's as ever)
@@ -51833,7 +51849,7 @@ index 3665cd199..0a6aba539 100644
  				if (_projectileInFOV)
  				{
  					_camera->setMapOffset(newCam);
-@@ -805,24 +1173,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -805,24 +1175,24 @@ void Map::drawTerrain(Surface *surface)
  				if (_launch)
  				{
  					_launch = false;
@@ -51864,7 +51880,7 @@ index 3665cd199..0a6aba539 100644
  				}
  			}
  			else
-@@ -831,24 +1199,24 @@ void Map::drawTerrain(Surface *surface)
+@@ -831,24 +1201,24 @@ void Map::drawTerrain(Surface *surface)
  				do
  				{
  					enough = true;
@@ -51897,7 +51913,7 @@ index 3665cd199..0a6aba539 100644
  						enough = false;
  					}
  					_camera->convertVoxelToScreen(_projectile->getPosition(), &bulletPositionScreen);
-@@ -858,6 +1226,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -858,6 +1228,7 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -51905,7 +51921,7 @@ index 3665cd199..0a6aba539 100644
  	// get corner map coordinates to give rough boundaries in which tiles to redraw are
  	_camera->convertScreenToMap(0, 0, &beginX, &dummy);
  	_camera->convertScreenToMap(surface->getWidth(), 0, &dummy, &beginY);
-@@ -883,7 +1252,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -883,7 +1254,7 @@ void Map::drawTerrain(Surface *surface)
  
  	bool pathfinderTurnedOn = _save->getPathfinding()->isPathPreviewed();
  
@@ -51914,7 +51930,7 @@ index 3665cd199..0a6aba539 100644
  	{
  		_numWaypid = new NumberText(15, 15, 20, 30);
  		_numWaypid->setPalette(getPalette());
-@@ -897,6 +1266,35 @@ void Map::drawTerrain(Surface *surface)
+@@ -897,6 +1268,35 @@ void Map::drawTerrain(Surface *surface)
  
  	surface->lock();
  	const Position cameraPos = _camera->getMapOffset();
@@ -51950,7 +51966,7 @@ index 3665cd199..0a6aba539 100644
  	for (int itZ = beginZ; itZ <= endZ; itZ++)
  	{
  		bool topLayer = itZ == endZ;
-@@ -913,6 +1311,26 @@ void Map::drawTerrain(Surface *surface)
+@@ -913,6 +1313,26 @@ void Map::drawTerrain(Surface *surface)
  				if (screenPosition.x > -_spriteWidth && screenPosition.x < surface->getWidth() + _spriteWidth &&
  					screenPosition.y > -_spriteHeight && screenPosition.y < surface->getHeight() + _spriteHeight )
  				{
@@ -51977,7 +51993,7 @@ index 3665cd199..0a6aba539 100644
  					bool isUnitMovingNearby = movingUnit && positionInRangeXY(movingUnitPosition, mapPosition, 2);
  
  					if (tile->isDiscovered(O_FLOOR))
-@@ -936,7 +1354,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -936,7 +1356,7 @@ void Map::drawTerrain(Surface *surface)
  					tileColor = tile->getMarkerColor();
  
  					// Draw floor
@@ -51986,7 +52002,7 @@ index 3665cd199..0a6aba539 100644
  					if (tmpSurface)
  					{
  						if (tile->getObstacle(O_FLOOR))
-@@ -948,7 +1366,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -948,7 +1368,7 @@ void Map::drawTerrain(Surface *surface)
  					auto* unit = tile->getUnit();
  
  					// Draw cursor back
@@ -51995,7 +52011,7 @@ index 3665cd199..0a6aba539 100644
  					{
  						if (_camera->getViewLevel() == itZ)
  						{
-@@ -977,6 +1395,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -977,6 +1397,8 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -52004,7 +52020,7 @@ index 3665cd199..0a6aba539 100644
  					if (isUnitMovingNearby)
  					{
  						// special handling for a moving unit in background of tile.
-@@ -996,7 +1416,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -996,7 +1418,7 @@ void Map::drawTerrain(Surface *surface)
  					// Draw walls
  					{
  						// Draw west wall
@@ -52013,7 +52029,7 @@ index 3665cd199..0a6aba539 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_WESTWALL, tile);
-@@ -1006,7 +1426,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1006,7 +1428,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_WESTWALL), wallShade, false, _nvColor);
  						}
  						// Draw north wall
@@ -52022,7 +52038,7 @@ index 3665cd199..0a6aba539 100644
  						if (tmpSurface)
  						{
  							int wallShade = getWallShade(O_NORTHWALL, tile);
-@@ -1016,7 +1436,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1016,7 +1438,7 @@ void Map::drawTerrain(Surface *surface)
  								Surface::blitRaw(surface, tmpSurface, screenPosition.x, screenPosition.y - tile->getYOffset(O_NORTHWALL), wallShade, bool(tile->getSprite(O_WESTWALL)), _nvColor);
  						}
  						// Draw object
@@ -52031,7 +52047,7 @@ index 3665cd199..0a6aba539 100644
  						if (tmpSurface)
  						{
  							if (tile->isBackTileObject(O_OBJECT))
-@@ -1028,54 +1448,91 @@ void Map::drawTerrain(Surface *surface)
+@@ -1028,54 +1450,91 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  						// draw an item on top of the floor (if any)
@@ -52157,7 +52173,7 @@ index 3665cd199..0a6aba539 100644
  					{
  						tmpSurface = nullptr;
  						BattleItem* item = _projectile->getItem();
-@@ -1122,52 +1579,20 @@ void Map::drawTerrain(Surface *surface)
+@@ -1122,52 +1581,20 @@ void Map::drawTerrain(Surface *surface)
  							// draw bullet on the correct tile
  							if (itX >= bulletLowX && itX <= bulletHighX && itY >= bulletLowY && itY <= bulletHighY)
  							{
@@ -52221,7 +52237,7 @@ index 3665cd199..0a6aba539 100644
  
  					//draw particle clouds
  					int pixelMaskArray[] = { 0, 2, 1, 3 };
-@@ -1177,6 +1602,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1177,6 +1604,7 @@ void Map::drawTerrain(Surface *surface)
  					const Uint8* const transparetPtr = _transparencies->data();
  
  					//draw particle clouds behind solder
@@ -52229,7 +52245,7 @@ index 3665cd199..0a6aba539 100644
  					for (const Particle& p : getVaporParticle(tile, 0))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1198,6 +1624,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1198,6 +1626,7 @@ void Map::drawTerrain(Surface *surface)
  						);
  					}
  
@@ -52237,7 +52253,7 @@ index 3665cd199..0a6aba539 100644
  					unit = tile->getUnit();
  					// Draw soldier from this tile, below or above
  					drawUnit(unitSprite, tile, tile, screenPosition, topLayer, isUnitMovingNearby ? movingUnit : nullptr);
-@@ -1221,7 +1648,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1221,7 +1650,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw smoke/fire
@@ -52246,7 +52262,7 @@ index 3665cd199..0a6aba539 100644
  					{
  						frameNumber = 0;
  						int shade = 0;
-@@ -1263,6 +1690,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1263,6 +1692,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					//draw particle clouds on front of solder
@@ -52254,7 +52270,7 @@ index 3665cd199..0a6aba539 100644
  					for (const Particle& p : getVaporParticle(tile, topLayer ? 3 : 1))
  					{
  						int vaporX = vaporScreenOriginX + p.getOffsetX();
-@@ -1285,7 +1713,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1285,7 +1715,7 @@ void Map::drawTerrain(Surface *surface)
  					}
  
  					// Draw Path Preview
@@ -52263,7 +52279,7 @@ index 3665cd199..0a6aba539 100644
  					{
  						if (itZ > 0 && tile->hasNoFloor(_save))
  						{
-@@ -1302,9 +1730,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1302,9 +1732,10 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  
@@ -52275,7 +52291,7 @@ index 3665cd199..0a6aba539 100644
  						if (tmpSurface)
  						{
  							if (!tile->isBackTileObject(O_OBJECT))
-@@ -1317,6 +1746,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1317,6 +1748,7 @@ void Map::drawTerrain(Surface *surface)
  						}
  					}
  					// Draw cursor front
@@ -52283,7 +52299,7 @@ index 3665cd199..0a6aba539 100644
  					if (_cursorType != CT_NONE && _selectorX > itX - _cursorSize && _selectorY > itY - _cursorSize && _selectorX < itX+1 && _selectorY < itY+1 && !_save->getBattleState()->getMouseOverIcons())
  					{
  						if (_camera->getViewLevel() == itZ)
-@@ -1336,230 +1766,33 @@ void Map::drawTerrain(Surface *surface)
+@@ -1336,230 +1768,33 @@ void Map::drawTerrain(Surface *surface)
  									frameNumber = 6; // red static crosshairs
  							}
  							tmpSurface = _game->getMod()->getSurfaceSet("CURSOR.PCK")->getFrame(frameNumber);
@@ -52529,7 +52545,7 @@ index 3665cd199..0a6aba539 100644
  						}
  					}
  
-@@ -1570,7 +1803,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1570,7 +1805,7 @@ void Map::drawTerrain(Surface *surface)
  
  					for (const auto& waypoint : _waypoints)
  					{
@@ -52538,7 +52554,7 @@ index 3665cd199..0a6aba539 100644
  						{
  							if (waypXOff == 2 && waypYOff == 2)
  							{
-@@ -1598,7 +1831,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1598,7 +1833,8 @@ void Map::drawTerrain(Surface *surface)
  			}
  		}
  	}
@@ -52548,7 +52564,7 @@ index 3665cd199..0a6aba539 100644
  	{
  		if (_numWaypid)
  		{
-@@ -1622,7 +1856,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1622,7 +1858,7 @@ void Map::drawTerrain(Surface *surface)
  						if (!tile || !tile->isDiscovered(O_FLOOR) || tile->getPreview() == -1)
  							continue;
  						int adjustment = -tile->getTerrainLevel();
@@ -52557,7 +52573,7 @@ index 3665cd199..0a6aba539 100644
  						{
  							if (itZ > 0 && tile->hasNoFloor(_save))
  							{
-@@ -1640,28 +1874,28 @@ void Map::drawTerrain(Surface *surface)
+@@ -1640,28 +1876,28 @@ void Map::drawTerrain(Surface *surface)
  							}
  						}
  
@@ -52592,7 +52608,7 @@ index 3665cd199..0a6aba539 100644
  								{
  									// TU
  									_numWaypid->blitNShade(surface, screenPosition.x + 16 - off, screenPosition.y + (22 - adjustment), 0, false, mcolor);
-@@ -1676,7 +1910,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1676,7 +1912,7 @@ void Map::drawTerrain(Surface *surface)
  									_numWaypid->blitNShade(surface, screenPosition.x + 16 - off, screenPosition.y + (29 - adjustment), 0, false, mcolor);
  								}
  							}
@@ -52601,7 +52617,7 @@ index 3665cd199..0a6aba539 100644
  							{
  								// only Energy
  								_numWaypid->setValue(tile->getEnergyMarker());
-@@ -1695,10 +1929,10 @@ void Map::drawTerrain(Surface *surface)
+@@ -1695,10 +1931,10 @@ void Map::drawTerrain(Surface *surface)
  	}
  
  	auto* selectedUnit = _save->getSelectedUnit();
@@ -52613,7 +52629,7 @@ index 3665cd199..0a6aba539 100644
  		Position offset = calculateWalkingOffset(selectedUnit).ScreenOffset;
  		if (selectedUnit->isBigUnit())
  		{
-@@ -1709,63 +1943,43 @@ void Map::drawTerrain(Surface *surface)
+@@ -1709,63 +1945,43 @@ void Map::drawTerrain(Surface *surface)
  		{
  			offset.y -= 2;
  		}
@@ -52708,7 +52724,7 @@ index 3665cd199..0a6aba539 100644
  		}
  	}
  	delete _numWaypid;
-@@ -1807,7 +2021,7 @@ void Map::drawTerrain(Surface *surface)
+@@ -1807,7 +2023,7 @@ void Map::drawTerrain(Surface *surface)
  			}
  			_flashScreen = false;
  		}
@@ -52717,7 +52733,7 @@ index 3665cd199..0a6aba539 100644
  		{
  			for (const auto* explosion : _explosions)
  			{
-@@ -1834,6 +2048,8 @@ void Map::drawTerrain(Surface *surface)
+@@ -1834,6 +2050,8 @@ void Map::drawTerrain(Surface *surface)
  		}
  	}
  
@@ -52726,7 +52742,7 @@ index 3665cd199..0a6aba539 100644
  	surface->unlock();
  }
  
-@@ -2022,6 +2238,7 @@ void Map::mouseOver(Action *action, State *state)
+@@ -2022,6 +2240,7 @@ void Map::mouseOver(Action *action, State *state)
  void Map::setSelectorPosition(int mx, int my)
  {
  	int oldX = _selectorX, oldY = _selectorY;
@@ -52734,7 +52750,7 @@ index 3665cd199..0a6aba539 100644
  
  	_camera->convertScreenToMap(mx, my + _spriteHeight/4, &_selectorX, &_selectorY);
  
-@@ -2302,7 +2519,7 @@ int Map::getTerrainLevel(const Position& pos, int size) const
+@@ -2302,7 +2521,7 @@ int Map::getTerrainLevel(const Position& pos, int size) const
  void Map::setCursorType(CursorType type, int size)
  {
  	// reset cursor indicator cache
@@ -52743,28 +52759,69 @@ index 3665cd199..0a6aba539 100644
  	_cacheIsCtrlPressed = false;
  	_cacheCursorPosition = TileEngine::invalid;
  	_cacheHasLOS = -1;
-@@ -2323,6 +2540,36 @@ CursorType Map::getCursorType() const
+@@ -2323,6 +2542,77 @@ CursorType Map::getCursorType() const
  	return _cursorType;
  }
  
-+// Wait for an observed shot. Never use an unseen enemy's destination or the
-+// computed end of a missed round to choose where to point the camera.
-+bool Map::needsProjectileFocus() const
++void Map::addHitAnimation(Explosion *hit)
 +{
-+	if (!_projectileCamera.pending || !_projectile || !_followProjectile || showsHiddenMovement()) return false;
-+	const Tile *target = _save->getTile(_projectileCamera.target);
-+	if (!target) return false;
-+	if (_projectileCamera.player) return true;
-+	const Tile *round = _save->getTile(_projectile->getPosition().toTile());
-+	return round && round->getVisible() && target->getVisible();
++	_explosions.push_back(hit);
++	// isHit() denotes a melee or psi animation. A shotgun's extra pellet
++	// sprites go straight into the list so the camera follows the lead round.
++	if (!hit->isHit()) _projectileCamera.landed(hit->getPosition());
 +}
 +
-+void Map::frameProjectile(bool targetOnScreen)
++// Use only observed flight and resolved hits. Looking ahead to the trajectory's
++// endpoint would disclose unseen collisions and make misses move the camera early.
++bool Map::updateProjectileCamera(const std::function<bool(const Position &)> &inView, bool zoom)
 +{
 +	auto &shot = _projectileCamera;
-+	if (!shot.frame(targetOnScreen, _camera->getMapOffset())) return;
-+	_camera->centerOnPosition(shot.target, false);
++	const bool hit = shot.hitPending;
++	shot.hitPending = false;
++	if (shot.mode != ProjectileCamera::Smart || !_followProjectile || showsHiddenMovement()) return false;
++	// The classic map hides small impact animations outside the squad's sight.
++	if (hit && !_ownPictureHidden && !_explosionInFOV) return false;
++	if (!hit && (!_projectile || _projectileLanded)) return false;
++	const Position current = _camera->getMapOffset();
++	// Most frames of rapid fire need no tile lookup or projection.
++	if (shot.burst && shot.framed && !hit && current == shot.after) return false;
++
++	const Position voxel = hit ? shot.impact : _projectile->getPosition();
++	const Tile *tile = _save->getTile(voxel.toTile());
++	if (!tile || voxel.x < 0 || voxel.y < 0 || voxel.z < 0) return false;
++	if (!shot.player)
++	{
++		const Tile *target = _save->getTile(shot.target);
++		if (!tile->getVisible() || !target || !target->getVisible()) return false;
++	}
++
++	const auto shownLevel = [this](const Position &pos)
++	{
++		const int level = _camera->getViewLevel();
++		return _camera->getShowSingleLayer() ? pos.z == level : pos.z <= level || _camera->getShowAllLayers();
++	};
++	if (shot.pending)
++	{
++		// If flight was skipped, go straight to the hit. No detour to the aim tile.
++		if (hit) shot.focus = voxel;
++		const bool shown = shownLevel(shot.focus.toTile()) && (zoom || inView(shot.focus));
++		if (shot.frame(shown, current))
++		{
++			_camera->centerOnPosition(shot.focus.toTile(), false);
++			shot.after = _camera->getMapOffset();
++			return hit;
++		}
++	}
++	const bool level = shownLevel(voxel.toTile());
++	// A zoom travelling to the target may still show the muzzle. Wait for
++	// the target to enter the picture before treating that motion as a miss.
++	const bool approaching = zoom && !hit && !shot.entered && !inView(shot.focus);
++	if (!shot.follow(!approaching && level && inView(voxel), hit, current)) return false;
++	shot.focus = voxel;
++	// The optional 3DIso zoom owns its pan. The map still owns the floor.
++	if (!zoom || !level) _camera->centerOnPosition(voxel.toTile(), false);
 +	shot.after = _camera->getMapOffset();
++	return true;
 +}
 +
 +void Map::finishProjectileCamera()
@@ -52780,7 +52837,7 @@ index 3665cd199..0a6aba539 100644
  /**
   * Puts a projectile sprite on the map.
   * @param projectile Projectile to place.
-@@ -2330,12 +2577,88 @@ CursorType Map::getCursorType() const
+@@ -2330,12 +2620,88 @@ CursorType Map::getCursorType() const
  void Map::setProjectile(Projectile *projectile)
  {
  	_projectile = projectile;
@@ -52869,7 +52926,7 @@ index 3665cd199..0a6aba539 100644
  /**
   * Gets the current projectile sprite on the map.
   * @return Projectile or 0 if there is no projectile sprite on the map.
-@@ -2432,7 +2755,7 @@ void Map::scrollKey()
+@@ -2432,7 +2798,7 @@ void Map::scrollKey()
   */
  void Map::fadeShade()
  {
@@ -52878,7 +52935,7 @@ index 3665cd199..0a6aba539 100644
  	if ((_nightVisionOn && !hold) || (!_nightVisionOn && hold))
  	{
  		_nvColor = Options::oxceNightVisionColor;
-@@ -2463,6 +2786,19 @@ void Map::fadeShade()
+@@ -2463,6 +2829,19 @@ void Map::fadeShade()
  	}
  }
  
@@ -52898,7 +52955,7 @@ index 3665cd199..0a6aba539 100644
  /**
   * Gets a list of waypoints on the map.
   * @return A list of waypoints.
-@@ -2555,6 +2891,10 @@ int Map::getIconWidth() const
+@@ -2555,6 +2934,10 @@ int Map::getIconWidth() const
   */
  int Map::getSoundAngle(const Position& pos) const
  {
@@ -52909,7 +52966,7 @@ index 3665cd199..0a6aba539 100644
  	int midPoint = getWidth() / 2;
  	Position relativePosition;
  
-@@ -2599,6 +2939,18 @@ bool Map::getBlastFlash() const
+@@ -2599,6 +2982,18 @@ bool Map::getBlastFlash() const
  	return _flashScreen;
  }
  
@@ -52929,7 +52986,7 @@ index 3665cd199..0a6aba539 100644
   * Resets obstacle markers.
   */
 diff --git a/src/Battlescape/Map.h b/src/Battlescape/Map.h
-index 0fdf2ca16..6a1754dac 100644
+index 0fdf2ca16..4a4eea88c 100644
 --- a/src/Battlescape/Map.h
 +++ b/src/Battlescape/Map.h
 @@ -22,8 +22,11 @@
@@ -53062,7 +53119,7 @@ index 0fdf2ca16..6a1754dac 100644
  	/// Gets the currently selected position.
  	void getSelectorPosition(Position *pos) const;
  	/// Calculates the offset of a soldier, when it is walking in the middle of 2 tiles.
-@@ -155,10 +204,45 @@ public:
+@@ -155,10 +204,47 @@ public:
  	void setProjectile(Projectile *projectile);
  	/// Gets projectile.
  	Projectile *getProjectile() const;
@@ -53096,8 +53153,10 @@ index 0fdf2ca16..6a1754dac 100644
 -	bool getFollowProjectile() const { return _followProjectile; }
 +	bool getFollowProjectile() const { return _followProjectile && !_projectileCamera.steady(); }
 +	ProjectileCamera &projectileCamera() { return _projectileCamera; }
-+	bool needsProjectileFocus() const;
-+	void frameProjectile(bool targetOnScreen);
++	/// Add a hit animation, including rounds that land early in a volley.
++	void addHitAnimation(Explosion *hit);
++	/// Test the actual viewport of the active isometric renderer. True for a live correction.
++	bool updateProjectileCamera(const std::function<bool(const Position &)> &inView, bool zoom = false);
 +	void finishProjectileCamera();
 +	/// 3DIso (research): the shot in flight is in sight (the map draws it).
 +	bool isProjectileInFOV() const { return _projectileInFOV; }
@@ -53109,7 +53168,7 @@ index 0fdf2ca16..6a1754dac 100644
  	/// Gets alt pressed flag.
  	bool isAltPressed() const { return _isAltPressed; }
  	/// Gets ctrl pressed flag.
-@@ -198,6 +282,11 @@ public:
+@@ -198,6 +284,11 @@ public:
  	int getIconWidth() const;
  	/// Convert a map position to a sound angle.
  	int getSoundAngle(const Position& pos) const;
@@ -53121,7 +53180,7 @@ index 0fdf2ca16..6a1754dac 100644
  	/// Reset the camera smoothing bool.
  	void resetCameraSmoothing();
  	/// Set whether the screen should "flash" or not.
-@@ -206,11 +295,63 @@ public:
+@@ -206,11 +297,63 @@ public:
  	bool getBlastFlash() const;
  	/// Modify shade for fading
  	int reShade(Tile *tile) const;
@@ -53863,7 +53922,7 @@ index a263ca287..6a06e0148 100644
  	void skipTrajectory();
  	/// Gets the Position of origin for the projectile.
 diff --git a/src/Battlescape/ProjectileFlyBState.cpp b/src/Battlescape/ProjectileFlyBState.cpp
-index 529b7f282..57013628d 100644
+index 529b7f282..c7424698c 100644
 --- a/src/Battlescape/ProjectileFlyBState.cpp
 +++ b/src/Battlescape/ProjectileFlyBState.cpp
 @@ -18,6 +18,7 @@
@@ -53958,7 +54017,7 @@ index 529b7f282..57013628d 100644
  				if (!foundLoF && Options::oxceEnableOffCentreShooting)
  				{
  					// If we can't target from the standard shooting position, try a bit left and right from the centre.
-@@ -391,13 +427,47 @@ void ProjectileFlyBState::init()
+@@ -391,13 +427,48 @@ void ProjectileFlyBState::init()
  		}
  	}
  
@@ -54002,6 +54061,7 @@ index 529b7f282..57013628d 100644
 +				const Position aim = _action.type == BA_LAUNCH && !_action.waypoints.empty() ? _action.waypoints.back() : _action.target;
 +				map->projectileCamera().begin(Options::battleProjectileCamera, fixed, isPlayer && !reactionShoot, aim);
 +			}
++			map->projectileCamera().newRound(noMoreShotsToShoot());
 +		}
 +		else if (map->isAltPressed() || noFollow)
 +		{
@@ -54009,7 +54069,7 @@ index 529b7f282..57013628d 100644
  		}
  		if (_range == 0) _action.spendTU();
  		_parent->getMap()->setCursorType(CT_NONE);
-@@ -417,13 +487,31 @@ void ProjectileFlyBState::init()
+@@ -417,13 +488,31 @@ void ProjectileFlyBState::init()
   */
  bool ProjectileFlyBState::createNewProjectile()
  {
@@ -54042,7 +54102,7 @@ index 529b7f282..57013628d 100644
  		Position targetPosition = _targetVoxel.toTile();
  
  		// The waypoint targeting is possibly out of range of the gun, so move the voxel to the max range of the gun if it is
-@@ -444,7 +532,16 @@ bool ProjectileFlyBState::createNewProjectile()
+@@ -444,7 +533,16 @@ bool ProjectileFlyBState::createNewProjectile()
  			_unit->turn(_unit->getTurretType() != -1);
  		}
  
@@ -54060,7 +54120,7 @@ index 529b7f282..57013628d 100644
  	}
  
  	// create a new projectile
-@@ -465,6 +562,10 @@ bool ProjectileFlyBState::createNewProjectile()
+@@ -465,6 +563,10 @@ bool ProjectileFlyBState::createNewProjectile()
  	{
  		accuracyDivider = 200.0;
  	}
@@ -54071,7 +54131,7 @@ index 529b7f282..57013628d 100644
  
  	BattleActionAttack attack = BattleActionAttack::GetAferShoot(_action, _ammo);
  	if (_action.type == BA_THROW)
-@@ -588,15 +689,706 @@ bool ProjectileFlyBState::createNewProjectile()
+@@ -588,15 +690,715 @@ bool ProjectileFlyBState::createNewProjectile()
  		_parent->getSave()->appendToHitLog(HITLOG_NEW_SHOT, _action.actor->getFaction());
  	}
  
@@ -54365,7 +54425,7 @@ index 529b7f282..57013628d 100644
 +		{
 +			if (!_partnerHitShown) // (shown already when it landed first, see partnerStops)
 +			{
-+				_parent->getMap()->getExplosions()->push_back(new Explosion(at, ammoRules->getHitAnimation(), 0, false, false, ammoRules->getHitAnimationFrames()));
++				_parent->getMap()->addHitAnimation(new Explosion(at, ammoRules->getHitAnimation(), 0, false, false, ammoRules->getHitAnimationFrames()));
 +				if (ammoRules->getHitSound() != Mod::NO_SOUND)
 +				{
 +					_parent->getMod()->getSoundByDepth(_parent->getDepth(), ammoRules->getHitSound())->play(-1, _parent->getMap()->getSoundAngle(at.toTile()));
@@ -54437,7 +54497,7 @@ index 529b7f282..57013628d 100644
 +		return; // (out of the map: nothing to show)
 +	}
 +	_partnerEarlyHit = new Explosion(_partner->getPosition(0), ammoRules->getHitAnimation(), 0, false, false, ammoRules->getHitAnimationFrames());
-+	_parent->getMap()->getExplosions()->push_back(_partnerEarlyHit);
++	_parent->getMap()->addHitAnimation(_partnerEarlyHit);
 +	if (ammoRules->getHitSound() != Mod::NO_SOUND)
 +	{
 +		_parent->getMod()->getSoundByDepth(_parent->getDepth(), ammoRules->getHitSound())->play(-1, _parent->getMap()->getSoundAngle(_partner->getPosition(0).toTile()));
@@ -54607,7 +54667,7 @@ index 529b7f282..57013628d 100644
 +				projectileHitUnit(at);
 +			}
 +			hit = new Explosion(at, ammoRules->getHitAnimation(), 0, false, false, ammoRules->getHitAnimationFrames());
-+			_parent->getMap()->getExplosions()->push_back(hit);
++			_parent->getMap()->addHitAnimation(hit);
 +			_parent->playSound(ammoRules->getHitSound(), at.toTile());
 +			const int range = groupRange(landing);
 +			const int power = weaponRules->getIgnoreAmmoPower() ? weaponRules->getPowerBonus(attack) - weaponRules->getPowerRangeReduction(range)
@@ -54776,21 +54836,25 @@ index 529b7f282..57013628d 100644
 -	_parent->getMap()->setFollowProjectile(true); // turn back on when done shooting
 +	if (!_nextLeg) _parent->getMap()->finishProjectileCamera();
 +	_parent->getMap()->setFollowProjectile(true);
++}
++
++// Share the firing decision with Smart tracking. Alternating guns may still
++// have a turn left, and a volley can outlast the first gun's magazine.
++bool ProjectileFlyBState::noMoreShotsToShoot() const
++{
++	if (_takingTurns) return nextTurnGun() < 0;
++	const bool thisGun = _action.weapon->haveNextShotsForAction(_action.type, _action.autoShotCounter) && _action.weapon->getAmmoForAction(_action.type);
++	return !thisGun && !(_action.dualWeapon && _partnerShots > 0);
  }
  
  /**
-@@ -607,22 +1399,37 @@ void ProjectileFlyBState::deinit()
+@@ -606,23 +1408,31 @@ void ProjectileFlyBState::deinit()
+  */
  void ProjectileFlyBState::think()
  {
- 	/// checks if a weapon has any more shots to fire.
+-	/// checks if a weapon has any more shots to fire.
 -	auto noMoreShotsToShoot = [this]() { return !_action.weapon->haveNextShotsForAction(_action.type, _action.autoShotCounter) || !_action.weapon->getAmmoForAction(_action.type); };
-+	/// (dual wield: either gun, taking turns; a volley's other gun with rounds left over fires them after this one's, see below)
-+	auto noMoreShotsToShoot = [this]() {
-+		if (_takingTurns) return nextTurnGun() < 0;
-+		const bool thisGun = _action.weapon->haveNextShotsForAction(_action.type, _action.autoShotCounter) && _action.weapon->getAmmoForAction(_action.type);
-+		return !thisGun && !(_action.dualWeapon && _partnerShots > 0);
-+	};
- 
+-
  	_parent->getSave()->getBattleState()->clearMouseScrollingState();
  	/* TODO refactoring : store the projectile in this state, instead of getting it from the map each time? */
  	if (_parent->getMap()->getProjectile() == 0)
@@ -54816,13 +54880,15 @@ index 529b7f282..57013628d 100644
 -			&& _ammo->getAmmoQuantity() != 0
  			&& (hasFloor || unitCanFly))
  		{
- 			createNewProjectile();
+-			createNewProjectile();
 -			if (_action.cameraPosition.z != -1)
++			if (createNewProjectile())
++				_parent->getMap()->projectileCamera().newRound(noMoreShotsToShoot());
 +			if (!_parent->getMap()->projectileCamera().steady() && _action.cameraPosition.z != -1)
  			{
  				_parent->getMap()->getCamera()->setMapOffset(_action.cameraPosition);
  				_parent->getMap()->invalidate();
-@@ -630,7 +1437,11 @@ void ProjectileFlyBState::think()
+@@ -630,7 +1440,11 @@ void ProjectileFlyBState::think()
  		}
  		else
  		{
@@ -54835,7 +54901,7 @@ index 529b7f282..57013628d 100644
  			{
  				_parent->getMap()->getCamera()->setMapOffset(_action.cameraPosition);
  				_parent->getMap()->invalidate();
-@@ -651,16 +1462,39 @@ void ProjectileFlyBState::think()
+@@ -651,16 +1465,39 @@ void ProjectileFlyBState::think()
  			_parent->popState();
  		}
  	}
@@ -54876,7 +54942,7 @@ index 529b7f282..57013628d 100644
  			// impact !
  			if (_action.type == BA_THROW)
  			{
-@@ -704,6 +1538,7 @@ void ProjectileFlyBState::think()
+@@ -704,6 +1541,7 @@ void ProjectileFlyBState::think()
  				_action.waypoints.pop_front();
  				_action.target = _action.waypoints.front();
  				// launch the next projectile in the waypoint cascade
@@ -54884,7 +54950,7 @@ index 529b7f282..57013628d 100644
  				ProjectileFlyBState *nextWaypoint = new ProjectileFlyBState(_parent, _action, _origin, _range + _parent->getMap()->getProjectile()->getDistance());
  				nextWaypoint->setOriginVoxel(_parent->getMap()->getProjectile()->getPosition(-1));
  				if (_origin == _action.target)
-@@ -742,6 +1577,7 @@ void ProjectileFlyBState::think()
+@@ -742,6 +1580,7 @@ void ProjectileFlyBState::think()
  						noMoreShotsToShoot(),
  						shotgun ? 0 : _range + _parent->getMap()->getProjectile()->getDistance()
  					));
@@ -54892,7 +54958,7 @@ index 529b7f282..57013628d 100644
  
  					if (_projectileImpact == V_UNIT)
  					{
-@@ -754,83 +1590,72 @@ void ProjectileFlyBState::think()
+@@ -754,83 +1593,72 @@ void ProjectileFlyBState::think()
  					// special shotgun behaviour: trace extra projectile paths, and add bullet hits at their termination points.
  					if (shotgun)
  					{
@@ -54908,8 +54974,7 @@ index 529b7f282..57013628d 100644
 +						if (_pelletsFly)
  						{
 -							if (behaviorType == 1)
-+							for (const auto &pellet : _pellets)
- 							{
+-							{
 -								// use impact location to determine spread (instead of originally targeted voxel), as long as it's not the same as the origin
 -								if (firstPelletImpact != _parent->getSave()->getTileEngine()->getOriginVoxel(_action, _parent->getSave()->getTile(_origin)))
 -								{
@@ -54919,8 +54984,7 @@ index 529b7f282..57013628d 100644
 -								{
 -									_targetVoxel = originalTarget;
 -								}
-+								pelletLands(pellet.first, pellet.second, attack, offset);
- 							}
+-							}
 -
 -
 -							Projectile *proj = new Projectile(_parent->getMod(), _parent->getSave(), _action, _origin, _targetVoxel, _ammo);
@@ -54928,11 +54992,13 @@ index 529b7f282..57013628d 100644
 -							// let it trace to the point where it hits
 -							int secondaryImpact = V_EMPTY;
 -							if (behaviorType == 1)
--							{
++							for (const auto &pellet : _pellets)
+ 							{
 -								// pellet spread based on spread and choke values
 -								secondaryImpact = proj->calculateTrajectory(std::max(0.0, (1.0 - spread / 100.0) * choke / 100.0));
 -
--							}
++								pelletLands(pellet.first, pellet.second, attack, offset);
+ 							}
 -							else
 -							{
 -								// pellet spread based on spread and firing accuracy with diminishing formula
@@ -55028,7 +55094,7 @@ index 529b7f282..57013628d 100644
  					}
  
  					// nerf unit's XP values (gained via extra shotgun bullets)
-@@ -842,6 +1667,10 @@ void ProjectileFlyBState::think()
+@@ -842,6 +1670,10 @@ void ProjectileFlyBState::think()
  				}
  			}
  
@@ -55039,7 +55105,7 @@ index 529b7f282..57013628d 100644
  			delete _parent->getMap()->getProjectile();
  			_parent->getMap()->setProjectile(0);
  		}
-@@ -857,8 +1686,11 @@ void ProjectileFlyBState::cancel()
+@@ -857,8 +1689,11 @@ void ProjectileFlyBState::cancel()
  	if (_parent->getMap()->getProjectile())
  	{
  		_parent->getMap()->getProjectile()->skipTrajectory();
@@ -55053,7 +55119,7 @@ index 529b7f282..57013628d 100644
  	}
  	if (_parent->areAllEnemiesNeutralized())
 diff --git a/src/Battlescape/ProjectileFlyBState.h b/src/Battlescape/ProjectileFlyBState.h
-index 067c7b3ba..dce2867b2 100644
+index 067c7b3ba..ecf4a1181 100644
 --- a/src/Battlescape/ProjectileFlyBState.h
 +++ b/src/Battlescape/ProjectileFlyBState.h
 @@ -27,6 +27,8 @@ namespace OpenXcom
@@ -55065,9 +55131,12 @@ index 067c7b3ba..dce2867b2 100644
  class Tile;
  
  /**
-@@ -43,6 +45,65 @@ private:
+@@ -42,7 +44,68 @@ private:
+ 	int _range;
  	/// Tries to create a projectile sprite.
  	bool createNewProjectile();
++	/// Last round of the whole firing action, including the other gun.
++	bool noMoreShotsToShoot() const;
  	bool _initialized, _targetFloor;
 +	bool _altAtOrder = false, _nextLeg = false;
 +	// dual wield (first-person view): the other gun's round, fired and flying beside each round
@@ -58198,7 +58267,7 @@ index 480f22791..3e585450c 100644
  
  /**
 diff --git a/src/Engine/Options.inc.h b/src/Engine/Options.inc.h
-index a08796ced..1250915a8 100644
+index a08796ced..61df4f29e 100644
 --- a/src/Engine/Options.inc.h
 +++ b/src/Engine/Options.inc.h
 @@ -118,6 +118,7 @@ OPT int oxceCrashedOrLanded;
@@ -58209,7 +58278,7 @@ index a08796ced..1250915a8 100644
  OPT bool oxceThumbButtons;
  OPT int oxceThrottleMouseMoveEvent;
  OPT bool oxceDisableThinkingProgressBar;
-@@ -186,3 +187,14 @@ OPT SoundFormat currentSound;
+@@ -186,3 +187,15 @@ OPT SoundFormat currentSound;
  
  OPT int battleXcomSpeedOrig;
  OPT int battleAlienSpeedOrig;
@@ -58218,6 +58287,7 @@ index a08796ced..1250915a8 100644
 +OPT int battleProjectileCamera;
 +OPT int fpsMinimap, fpsMinimapStyle, fpsMinimapOrientation, fpsMinimapRange;
 +OPT bool fpsMinimapTrail, fpsMinimapAlerts, fpsFeedNative, fpsFeedMiniHud;
++OPT bool fpsIncomingFire, fpsNearMissIndicator;
 +OPT bool fpsIsoEmptyCursor;
 +OPT bool fpsOpenGLOutputSet, fpsIsoLaser, fpsIsoArcs, fpsGameOptions, fpsDamageOverkill, fpsTacticalMap, fpsTacticalMapIso, fpsMapWheelLevels, fpsGhostOpenDoors, fpsRightClickDoors, fpsFacingIcons, fpsSidestepFaceView, fpsCloseEyeShots, fpsSmoothFire, fpsLiftBeams, fpsTrueColor, fpsSmoothLight, fpsColoredLights, fpsReflections, fpsLightShafts, fpsSoftShadows, fpsAllLightShadows, fpsAmbientOcclusion, fpsInvertMouse, fpsStartInFirstPerson, fpsSmoothLighting, fpsDoomMode, fpsCrosshair, fpsCrosshairInfo, fpsAimExact, fpsAlienTurn3D, fpsAlienTurnFacing, fpsSoldierPreview, fpsHeadBob, fpsShadows, fpsCombatMusic, fpsViewModel, fpsLaserGlow, fpsMuzzleFlash, fpsVault, fpsFalling, fpsFallDamage, fpsFallWhenFlightStops, fpsFaithfulTargeting, fpsDualWield, fpsUfoLights, fpsDoomIdkfa, fpsDoomIddqd, fpsAkimboRealistic, fpsFlightCostOverride, fpsSeeThroughSmoke, fpsTurnCost, fpsMeleeTerrain, fpsMeleeFloors, fpsSeeThroughCorpses, fpsSpriteHitboxes, fpsQuickDeaths, fpsLiveScanner, fpsAutoEquipGunsFirst, fpsCompass, fpsHitSounds, fpsDiscreetEdge, fpsLeanShots, fpsUnitNames, fpsMiddleClickIdentify, fpsConfirmFire, fpsAlienTurnCameras, fpsFallenSoldierCamera, fpsDoomPrimeOnThrow, fpsDoomFreeGrenades, fpsGlowingOutlines, fpsForceArcing, fpsForceBlocked, fpsPelletsInFlight, fpsEachPellet, fpsSafeLanding, fpsAkimboVolley, fpsCrosshairCosts, fpsAccuracyLine, fpsSeeThroughCrops, fpsCrosshairDamage, fpsCraftIcons, fpsInstantChains, fpsDoomIdclip, fpsHitFlash, fpsScreenShake, fpsRecoil, fpsNightVisionUnits, fpsCameraEyes, fpsDamageNumbers, fpsCompassCosts, fpsVoxelUnits, fpsVrWeapon, fpsVrLaser, fpsVrSmoothing, fpsVrCardEyes, fpsHitLogDetail, fpsObliteration, fpsLiquidScreens, fpsObliterationClassic, fpsCommandFeed, fpsBloodTrails, fpsIso, fpsIsoEffects, fpsIsoShotCamera, fpsIsoSmoothFocus, fpsIsoWeather, fpsIsoSmooth, fpsObliterationAllMods, fpsObliterationGore, fpsUnderwaterBlood, fpsBlastRadius, fpsBlastBubble, fpsBurstSoundFreeze, fpsObliterationLens, fpsObstacleFlash, fpsWaterWarble, fpsKillFeed;
 +OPT int fpsIsoFlashlight, fpsPreset, fpsPresetTables, fpsKeyDefaults, fpsMapZoom, fpsGraphicsDetail, fpsFlashlightReach, fpsThrowing, fpsRangefinder, fpsRenderer, fpsRenderScale, fpsMetallic, fpsSupersampling, fpsHudScale, fpsViewResolution, fpsMouseSensitivity, fpsFieldOfView, fpsWalkSpeed, fpsParticles, fpsPixelSize, fpsFlightCost, fpsSpriteUpscale, fpsEyeLower, fpsMovement, fpsHitboxes, fpsUnitSize, fpsHaze, fpsLean, fpsHudIcons, fpsDownedIcons, fpsSmoke, fpsTrajectory, fpsDoomGrenadeFuse, fpsGhostParts, fpsMapCamera, fpsGhostOpacity, fpsStatBars, fpsSmokeOpacity, fpsNightSmokeOpacity, fpsAkimbo, fpsUnseenTerrain, fpsViewDistance, fpsFogOfWar, fpsWallPaint, fpsEnemyMarkers, fpsWoundedMarkers, fpsAmbientSounds, fpsCameraArtifacts, fpsVrFoveation, fpsVrMode, fpsVrEyeSize, fpsVrTurning, fpsQuestDefaults, fpsSurfaceRelief, fpsIsoArt, fpsIsoResolution, fpsIsoFlight, fpsIsoAim;
@@ -59822,10 +59892,10 @@ index 000000000..70ee86f05
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.cpp b/src/FirstPerson/FirstPersonApi.cpp
 new file mode 100644
-index 000000000..ab9bf9c57
+index 000000000..63e4a49a3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.cpp
-@@ -0,0 +1,3802 @@
+@@ -0,0 +1,3804 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -61641,6 +61711,8 @@ index 000000000..ab9bf9c57
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsCompass", &fpsCompass, true, "STR_FPS_COMPASS", category));
 +	// ...and round it, what a step each way costs in time units (and a level up or down, and a turn).
 +	options.push_back(OptionInfo(OPTION_OTHER, "fpsCompassCosts", &fpsCompassCosts, false, "STR_FPS_COMPASS_COSTS", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsIncomingFire", &fpsIncomingFire, true, "STR_FPS_INCOMING_FIRE", category));
++	options.push_back(OptionInfo(OPTION_OTHER, "fpsNearMissIndicator", &fpsNearMissIndicator, false, "STR_FPS_NEAR_MISS_INDICATOR", category));
 +	// Moving: free walking or tile by tile (0 free, 1 tiles: a key press walks one tile), walking
 +	// speed in tiles per second (1 to 8; every tile still costs its time units),
 +	// the view bobbing with the steps, time units a flying soldier pays per level up or down
@@ -62548,9 +62620,9 @@ index 000000000..ab9bf9c57
 +	}
 +	// Use the confirmed impact, including absorbed hits. Bleeding, fire ticks
 +	// and blast damage have no reliable incoming shot bearing.
-+	if (Options::fpsMinimapAlerts && Options::fpsMinimap && type->isDirect() &&
++	if ((Options::fpsIncomingFire || (Options::fpsMinimapAlerts && Options::fpsMinimap)) && type->isDirect() &&
 +		(attack.type == BA_SNAPSHOT || attack.type == BA_AIMEDSHOT || attack.type == BA_AUTOSHOT || attack.type == BA_LAUNCH))
-+		FirstPersonMode::incomingHit(save->getBattleState(), unit, attack.attacker);
++		FirstPersonMode::incomingHit(save->getBattleState(), unit, attack.attacker, unit->getHealth() < healthBefore);
 +	const bool pellets = attack.damage_item && type->isDirect() && attack.type != BA_HIT
 +		&& attack.damage_item->getRules()->getShotgunPellets() > 0;
 +	ShotHits single{ unit->getId(), -1, -1, healthBefore };
@@ -82384,10 +82456,10 @@ index 000000000..118dbf7d2
 +}
 diff --git a/src/FirstPerson/FirstPersonMinimap.cpp b/src/FirstPerson/FirstPersonMinimap.cpp
 new file mode 100644
-index 000000000..3dfbfd9ac
+index 000000000..3c3f44aad
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMinimap.cpp
-@@ -0,0 +1,418 @@
+@@ -0,0 +1,408 @@
 +// GPL-3.0-or-later
 +#include "FirstPersonMinimap.h"
 +#include "../Engine/Options.h"
@@ -82537,18 +82609,12 @@ index 000000000..3dfbfd9ac
 +	_centre = centre;
 +}
 +
-+// A burst in one direction refreshes a single cue. A near miss cannot dim
-+// a fresh hit. Never keep a pointer to a projectile or its origin.
-+void FirstPersonMinimap::incoming(const BattleUnit &unit, double dx, double dy, int elevation, bool hit)
++void FirstPersonMinimap::incoming(const BattleUnit &unit, int dx, int dy, int elevation, bool hit)
 +{
 +	if (!Options::fpsMinimapAlerts || !Options::fpsMinimap || unit.getFaction() != FACTION_PLAYER || (dx == 0 && dy == 0)) return;
-+	if (_observer != unit.getId()) _cues = {};
++	if (_observer != unit.getId()) _cues.clear();
 +	_observer = unit.getId();
-+	const unsigned now = SDL_GetTicks();
-+	const int sector = int(std::lround(std::atan2(dy,dx) * 8 / Pi)) & 15;
-+	auto &cue = _cues[sector];
-+	if (!hit && cue.active && cue.hit && now - cue.start < 950) return;
-+	cue = { now, elevation, hit, true };
++	_cues.note(dx, dy, elevation, hit ? IncomingFire::Absorbed : IncomingFire::NearMiss, SDL_GetTicks());
 +}
 +
 +// Project a local floor plan into the inset. X and Y are the interpolated
@@ -82731,7 +82797,7 @@ index 000000000..3dfbfd9ac
 +	// Only currently visible armed grenades. Consult neither an unseen tile's
 +	// inventory nor the destination of a throw. Drop the symbol as sight is lost.
 +	const unsigned now = SDL_GetTicks();
-+	if (!Options::fpsMinimapAlerts || _observer != unit.getId()) _cues = {};
++	if (!Options::fpsMinimapAlerts || _observer != unit.getId()) _cues.clear();
 +	_observer = unit.getId();
 +	if (Options::fpsMinimapAlerts)
 +	{
@@ -82752,29 +82818,25 @@ index 000000000..3dfbfd9ac
 +
 +		// Project each direction into the same tilted plane as the map. Stop
 +		// just inside its border, measured from the offset player arrow.
-+		for (int i = 0; i < 16; ++i)
++		_cues.forEach(now, [&](double bearing, int z, IncomingFire::Kind kind, float opacity)
 +		{
-+			auto &cue = _cues[i];
-+			if (!cue.active) continue;
-+			const unsigned elapsed = now - cue.start, life = cue.hit ? 950 : 560;
-+			if (elapsed >= life) { cue.active = false; continue; }
-+			const double a = angle + i*Pi/8;
++			const bool hit = kind != IncomingFire::NearMiss;
++			const double a = angle + bearing;
 +			const double vx = std::cos(a), vy = std::sin(a)*rise/scale;
 +			const double k = 1.0/std::max(std::abs(vx)/(w/2-5), std::abs(vy)/(vy < 0 ? anchor-5 : h-anchor-6));
 +			const int px = w/2 + int(std::lround(k*vx)), py = anchor + int(std::lround(k*vy));
-+			const int z = cue.elevation;
 +			const int bright = z > 0 ? Pink : z < 0 ? DeepRed : Red;
 +			const int dim = z > 0 ? DimPink : z < 0 ? DimDeep : DimRed;
-+			const Uint8 colour = ink[elapsed*4 >= life*3 ? Faint : cue.hit && elapsed*2 < life ? bright : dim];
++			const Uint8 colour = ink[opacity <= 0.25f ? Faint : hit && opacity > 0.5f ? bright : dim];
 +			const double heading = std::atan2(vy,vx);
-+			const int length = cue.hit ? 4 : 3;
++			const int length = hit ? 4 : 3;
 +			for (int side : {-1,1})
 +			{
 +				const double arm = heading + side*0.68;
 +				stroke(px,py,px-int(std::lround(length*std::cos(arm))),py-int(std::lround(length*std::sin(arm))),
 +					[&](int u, int v) {
 +						put(u,v,colour);
-+						if (cue.hit) put(u-int(std::lround(std::cos(heading))),v-int(std::lround(std::sin(heading))),colour);
++						if (hit) put(u-int(std::lround(std::cos(heading))),v-int(std::lround(std::sin(heading))),colour);
 +					});
 +			}
 +			if (z)
@@ -82784,7 +82846,7 @@ index 000000000..3dfbfd9ac
 +				put(at-1,py+up,colour);
 +				put(at+1,py+up,colour);
 +			}
-+		}
++		});
 +	}
 +	// A black keyline keeps the yellow chevron legible over doors and walls.
 +	const double heading = std::atan2(fy*rise,fx*scale);
@@ -82808,14 +82870,15 @@ index 000000000..3dfbfd9ac
 +}
 diff --git a/src/FirstPerson/FirstPersonMinimap.h b/src/FirstPerson/FirstPersonMinimap.h
 new file mode 100644
-index 000000000..df1d9445b
+index 000000000..232cfdbd7
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMinimap.h
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,52 @@
 +// GPL-3.0-or-later
 +#pragma once
 +
 +#include "../Battlescape/Position.h"
++#include "IncomingFire.h"
 +#include <array>
 +#include <deque>
 +#include <unordered_map>
@@ -82840,16 +82903,14 @@ index 000000000..df1d9445b
 +	bool contains(int x, int y) const;
 +	void rememberStep(const BattleUnit &unit);
 +	void draw(SavedBattleGame &save, const BattleUnit &unit, double x, double y, double yaw, double fov, bool fade, const Projectile *shot = nullptr);
-+	void incoming(const BattleUnit &unit, double dx, double dy, int elevation, bool hit);
++	void incoming(const BattleUnit &unit, int dx, int dy, int elevation, bool hit);
 +	void invalidate() { _terrain.clear(); _colours[0] = 0; titleLevel = -1; }
 +
 +private:
 +	// Covers the corners of the inset even when turned and foreshortened.
 +	static constexpr int Radius = 34, Side = Radius * 2 + 1;
 +	int _range = 0, _radius = 0, _anchor = 0;
-+	// Store coarse bearings only. There is no contact or shooter location to reveal.
-+	struct Cue { unsigned start = 0; int elevation = 0; bool hit = false, active = false; };
-+	std::array<Cue, 16> _cues = {};
++	IncomingFire _cues{950, 560}; // Keep the original, shorter inset timings.
 +	int _observer = -1;
 +	using Cells = std::array<unsigned char, Side * Side>;
 +	Cells _cells = {};
@@ -82867,10 +82928,10 @@ index 000000000..df1d9445b
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.cpp b/src/FirstPerson/FirstPersonMode.cpp
 new file mode 100644
-index 000000000..c29db76b6
+index 000000000..c64dd3dc0
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.cpp
-@@ -0,0 +1,6432 @@
+@@ -0,0 +1,6433 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -87322,6 +87383,7 @@ index 000000000..c29db76b6
 +			if (shown(surface)) blitShown(surface, target);
 +		}
 +		if (enemyButtons) drawEnemyButtons(target);
++		drawIncomingFire(target, now);
 +	}
 +	else
 +	{
@@ -87333,6 +87395,7 @@ index 000000000..c29db76b6
 +			if (shown(surface)) blitShown(surface, _canvas->getSurface());
 +		}
 +		if (enemyButtons) drawEnemyButtons(_canvas->getSurface());
++		drawIncomingFire(_canvas->getSurface(), now);
 +		if (!composing)
 +		{
 +			magnify(target, _canvas->getSurface(), true);
@@ -87817,22 +87880,22 @@ index 000000000..c29db76b6
 +		}
 +		else if (!cameraKeys) _isoResetAsked = false;
 +		const auto &actionCamera = map->projectileCamera();
++		bool followMiss = false;
 +		if (actionCamera.steady())
 +		{
 +			// Smart and Fixed already suppress the map's per-round tracking. A previous Classic
 +			// hold must not compete with this action or re-enable tracking between rounds.
 +			if (_isoFollowHeld) { map->setFollowProjectile(true); _isoFollowHeld = false; }
 +			_isoHold = IsoHold();
-+			if (cameraShown && map->needsProjectileFocus())
++			if (cameraShown && actionCamera.mode == ProjectileCamera::Smart)
 +			{
-+				const Camera *camera = map->getCamera();
-+				const Position aim = actionCamera.target;
-+				const int level = camera->getViewLevel();
-+				const bool shown = camera->getShowSingleLayer() ? aim.z == level : aim.z <= level || camera->getShowAllLayers();
-+				// Test the last actual projection. The optional zoom will do its own pan.
++				// Test flight against the picture as drawn, including rotation, zoom and HUD.
 +				_isoHold.offset[0] = _isoDrawn[0];
 +				_isoHold.offset[1] = _isoDrawn[1];
-+				map->frameProjectile(shown && (Options::fpsIsoShotCamera || isoPictureShows(aim.toVoxel() + Position(8, 8, 12))));
++				followMiss = map->updateProjectileCamera([this](const Position &point)
++				{
++					return isoPictureShows(point);
++				}, Options::fpsIsoShotCamera);
 +			}
 +		}
 +		else
@@ -87905,7 +87968,7 @@ index 000000000..c29db76b6
 +		const bool snapFocus = map->getCamera()->takeFocusChange() && !Options::fpsIsoSmoothFocus;
 +		const bool newFocus = snapFocus && !map->getProjectile() && map->getExplosions()->empty() && !actionCamera.framed;
 +		if (newFocus) _isoHold = IsoHold(); // Don't wait out the previous burst on a new unit.
-+		if (snapFocus) _isoCutSet = false; // Show the event's floor immediately.
++		if (snapFocus || followMiss) _isoCutSet = false; // Show the event's floor immediately.
 +
 +		// The shot camera (setting "3DIso shot camera"): a shot zoomed in on (1.6 times, up to 3) and followed, its blasts held
 +		// a moment (IsoShotHold), then back to the zoom it set off from and the map's offset; a shot after it carries on.
@@ -87936,11 +87999,10 @@ index 000000000..c29db76b6
 +				// for it and for the burst's next rounds that fit the same frame, not swung from the gun to the target and back
 +				// each round; the owner: "the bullet camera does not need to follow each shot what results in twitchy camera
 +				// jerking from the rifle to enemy - even if they could be seen on the same screen". A longer one followed.)
-+				// Smart holds one known tile even while no round is airborne. Never chase
-+				// the trajectory or recompute the frame from a later round in the volley.
++				// Smart keeps the last focus between rounds, including a miss or blast.
 +				if (actionCamera.framed)
 +				{
-+					const Position centre = actionCamera.target.toVoxel() + Position(8, 8, 12);
++					const Position centre = actionCamera.focus;
 +					shotCamera.frame[0] = centre.x;
 +					shotCamera.frame[1] = centre.y;
 +					shotCamera.frame[2] = centre.z;
@@ -87991,7 +88053,7 @@ index 000000000..c29db76b6
 +			// (the player dragging the map: the picture on the offset at once, the point taken staying under the mouse, as on the
 +			// map; a player, GitHub issue #291: the unit's marker and the mouse moved ahead of the picture gliding after them)
 +			const bool holding = _isoHold.on && !_isoHold.released;
-+			const bool cut = (_isoHold.on && _isoHold.released) || (!holding && (snapFocus || _state->_isMouseScrolling));
++			const bool cut = followMiss || (_isoHold.on && _isoHold.released) || (!holding && (snapFocus || _state->_isMouseScrolling));
 +			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
 +			const double goal[3] = { holding ? _isoHold.offset[0] : target[0], holding ? _isoHold.offset[1] : target[1], pivotZ };
 +			followIsoOffset(_isoShown, goal, seconds, cut || !_isoShownSet);
@@ -88021,7 +88083,7 @@ index 000000000..c29db76b6
 +				// leaves the map's screen, and back, moves the pan with it, not the picture)
 +				if (onShot && _isoShownSet) shotCamera.pan[axis] += _isoShown[axis] - shownBefore[axis];
 +				shotCamera.pan[axis] += (wanted - shotCamera.pan[axis]) * isoCameraFollow(seconds, shotCamera.phase == 3 ? 6.0 : 9.0);
-+				if (std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
++				if (followMiss || std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
 +			}
 +			_isoShownSet = true;
 +			if (shotCamera.phase == 3 && shotCamera.pan[0] == 0.0 && shotCamera.pan[1] == 0.0 && std::abs(_isoZoom - _isoZoomTarget) < 1e-3) shotCamera.phase = 0;
@@ -89305,10 +89367,10 @@ index 000000000..c29db76b6
 +}
 diff --git a/src/FirstPerson/FirstPersonMode.h b/src/FirstPerson/FirstPersonMode.h
 new file mode 100644
-index 000000000..675cab241
+index 000000000..f3621d3fb
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonMode.h
-@@ -0,0 +1,2032 @@
+@@ -0,0 +1,2035 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -89373,6 +89435,7 @@ index 000000000..675cab241
 +#include "FirstPersonVr.h"
 +#include "FirstPersonMapState.h"
 +#include "FirstPersonMinimap.h"
++#include "IncomingFire.h"
 +
 +namespace OpenXcom
 +{
@@ -89522,7 +89585,7 @@ index 000000000..675cab241
 +	/// A reaction shot: with the soldier's akimbo marked, the other hand's gun fires along.
 +	static void reactionAkimbo(BattlescapeState *state, BattleAction &action);
 +	/// Give the current observer a brief direction cue for a confirmed impact.
-+	static void incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source);
++	static void incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source, bool wounded);
 +	/// A round or a blow struck a unit: an enemy in sight it did no harm marks the crosshair.
 +	static void unitStruck(BattlescapeState *state, const BattleUnit *unit, int healthBefore, int stunBefore);
 +	/// A shot, a blow or a blast hurt a unit (setting "Damage numbers"): its numbers to rise over it, if the squad sees it.
@@ -90796,6 +90859,8 @@ index 000000000..675cab241
 +	/// Shows the map camera (or the soldier cam opened from it) in the player's turn on the map, or hides it.
 +	void updateMapCamera();
 +	FirstPersonMinimap _minimap;
++	IncomingFire _incomingFire;
++	void drawIncomingFire(SDL_Surface *target, Uint32 now) const;
 +	bool _minimapKeyHeld = false;
 +	void updateMinimap(BattleUnit *unit);
 +	void toggleMinimap();
@@ -91343,10 +91408,10 @@ index 000000000..675cab241
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeCamera.cpp b/src/FirstPerson/FirstPersonModeCamera.cpp
 new file mode 100644
-index 000000000..fe6485295
+index 000000000..a8a5da2d1
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeCamera.cpp
-@@ -0,0 +1,1059 @@
+@@ -0,0 +1,1060 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -91948,6 +92013,7 @@ index 000000000..fe6485295
 +		// A different unit (newly selected, or the view was just switched on): look through it,
 +		// the way it faces, from the middle of its tile.
 +		_trackedUnit = unit;
++		_incomingFire.clear(); // The previous soldier's bearings belong to them.
 +		_unsafeDirection = -1; // A drop needs this soldier's own confirmation.
 +		_unsafeConfirmed = false;
 +		_view->setCameraUnit(unit);
@@ -96432,10 +96498,10 @@ index 000000000..785f4a514
 +}
 diff --git a/src/FirstPerson/FirstPersonModeHud.cpp b/src/FirstPerson/FirstPersonModeHud.cpp
 new file mode 100644
-index 000000000..15f24bc29
+index 000000000..716374be4
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeHud.cpp
-@@ -0,0 +1,3226 @@
+@@ -0,0 +1,3296 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -96545,6 +96611,76 @@ index 000000000..15f24bc29
 +void FirstPersonMode::toggleNightVision()
 +{
 +	_state->_map->toggleNightVision();
++}
++
++// Draw on the HUD after the weapon. In particular, the rear arc must stay
++// visible over a raised rifle. The same small canvas serves CPU and GPU.
++void FirstPersonMode::drawIncomingFire(SDL_Surface *target, Uint32 now) const
++{
++	if (!isActive() || _hudHidden || _feedOverlays || !_trackedUnit || _cameraBurstAt ||
++		(!Options::fpsIncomingFire && !Options::fpsNearMissIndicator)) return;
++	const bool indexed = target->format->BytesPerPixel == 1;
++	if (!indexed && target->format->BytesPerPixel != 4) return;
++	const auto ink = [&](int r, int g, int b) -> Uint32 {
++		return indexed ? nearestColor(_state->getPalette(), r, g, b) : SDL_MapRGB(target->format, r, g, b);
++	};
++	// A fixed screen-door pattern gives a soft halo and fade in the original palette.
++	auto put = [&](int x, int y, Uint32 colour, float alpha) {
++		static constexpr int threshold[4][4] = {{0,8,2,10},{12,4,14,6},{3,11,1,9},{15,7,13,5}};
++		if (x < 0 || y < 0 || x >= target->w || y >= target->h || alpha * 16 <= threshold[y&3][x&3] + 0.5f) return;
++		auto *row = static_cast<Uint8 *>(target->pixels) + y * target->pitch;
++		if (indexed) row[x] = static_cast<Uint8>(colour);
++		else reinterpret_cast<Uint32 *>(row)[x] = colour;
++	};
++
++	_incomingFire.forEach(now, [&](double bearing, int elevation, IncomingFire::Kind kind, float opacity)
++	{
++		const bool miss = kind == IncomingFire::NearMiss, wound = kind == IncomingFire::Wounded;
++		if (!(miss ? Options::fpsNearMissIndicator : Options::fpsIncomingFire)) return;
++		const Uint32 edge = ink(33, 12, 12);
++		const Uint32 body = wound ? ink(250, 32, 24) : ink(255, 158, 18);
++		const Uint32 core = wound ? ink(255, 151, 110) : ink(255, 238, 131);
++		const float fade = std::min(1.0f, opacity * 1.6f) * (miss ? 0.52f : 1.0f);
++
++		// In the soldier's current view, forward is up and rear is down.
++		// Evaluate just a small patch around the arc, even on a large display.
++		const double angle = bearing - _view->getYawDegrees() * Pi / 180.0;
++		const float nx = float(std::sin(angle)), ny = -float(std::cos(angle));
++		const float cx = target->w * (0.5f + 0.37f * nx), cy = target->h * (0.5f + 0.325f * ny);
++		const float scale = std::max(1.0f, target->h / 200.0f);
++		const float span = miss ? 13.0f : 18.0f;
++		const int pad = int(std::ceil((span + 3) * scale));
++		for (int y = int(cy) - pad; y <= int(cy) + pad; ++y)
++		{
++			for (int x = int(cx) - pad; x <= int(cx) + pad; ++x)
++			{
++				// Local coordinates along and across the crescent. Taper both
++				// ends, leaving a bright outward point at the centre of a hit.
++				const float u = std::abs((x-cx)*ny - (y-cy)*nx) / scale;
++				if (u > span) continue;
++				const float v = ((x-cx)*nx + (y-cy)*ny) / scale;
++				const float taper = 1.0f - u*u / (span*span);
++				const float tip = miss ? 0.0f : std::max(0.0f, 3.5f - u);
++				const float d = std::abs(v + 4*(1-taper) - tip/2) - tip/2 - (miss ? 0.8f : 1.9f)*taper;
++				if (d <= 0) put(x, y, !miss && (v > 1 || (u < 4 && v >= 0)) ? core : body, fade);
++				else if (d <= 0.9f) put(x, y, edge, fade);
++				else if (d < 5 && !miss) put(x, y, body, fade * taper * (5-d) * 0.095f);
++			}
++		}
++
++		// This second, smaller mark stays upright when the soldier turns.
++		if (elevation)
++		{
++			const int step = std::max(1, int(std::lround(scale)));
++			const int x0 = int(std::lround(cx - nx*10*scale)), y0 = int(std::lround(cy - ny*10*scale));
++			for (int y = -3*step; y <= 3*step; ++y)
++				for (int x = -4*step; x <= 4*step; ++x)
++				{
++					const int d = std::abs(elevation*y - std::abs(x) + 2*step);
++					if (d <= 2*step) put(x0+x, y0+y, d < step && std::abs(x) <= 3*step ? core : edge, fade);
++				}
++		}
++	});
 +}
 +
 +/**
@@ -109982,10 +110118,10 @@ index 000000000..2edf095da
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeSoldierStates.cpp b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
 new file mode 100644
-index 000000000..a34438bdc
+index 000000000..b62d8f017
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
-@@ -0,0 +1,1264 @@
+@@ -0,0 +1,1269 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -110090,12 +110226,16 @@ index 000000000..a34438bdc
 +
 +// Only the soldier behind the camera feels the impact. A hidden shooter
 +// gives a rough direction, never a floor, range or target marker.
-+void FirstPersonMode::incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source)
++void FirstPersonMode::incomingHit(BattlescapeState *state, const BattleUnit *target, const BattleUnit *source, bool wounded)
 +{
 +	auto *mode = state ? state->_firstPerson : nullptr;
-+	if (!mode || !mode->isActive() || mode->_trackedUnit != target || !source || source == target || !target) return;
++	if (!mode || !mode->isActive() || mode->_trackedUnit != target || !source || source == target ||
++		!target || target->getFaction() != FACTION_PLAYER) return;
 +	const Position from = source->getPosition() - target->getPosition();
-+	mode->_minimap.incoming(*target, from.x, from.y, source->getVisible() ? from.z : 0, true);
++	const int elevation = source->getVisible() ? from.z : 0;
++	mode->_minimap.incoming(*target, from.x, from.y, elevation, true);
++	if (Options::fpsIncomingFire && !mode->_hudHidden)
++		mode->_incomingFire.note(from.x, from.y, elevation, wounded ? IncomingFire::Wounded : IncomingFire::Absorbed, SDL_GetTicks());
 +}
 +
 +/**
@@ -110116,6 +110256,9 @@ index 000000000..a34438bdc
 +	{
 +		const auto &from = _view->nearMissBearing();
 +		_minimap.incoming(*_trackedUnit, from.x, from.y, std::abs(from.z) >= 5 ? from.z : 0, false);
++		// Local travel gives a bearing, but a rising round need not come from a lower floor.
++		if (Options::fpsNearMissIndicator && !_hudHidden && _trackedUnit->getFaction() == FACTION_PLAYER)
++			_incomingFire.note(from.x, from.y, 0, IncomingFire::NearMiss, nearMissTick);
 +	}
 +
 +	// Which way it passed, from the eye (on the map's x and y), as an angle from where the view
@@ -110217,6 +110360,7 @@ index 000000000..a34438bdc
 +	if (_cameraBurstAt && unit == _trackedUnit)
 +	{
 +		_view->clearHurt();
++		_incomingFire.clear();
 +		_view->setVignette(0.0f);
 +		if (!_afterFallStart) _view->setTint(0.0f);
 +		_hurtStart = 0;
@@ -110241,15 +110385,12 @@ index 000000000..a34438bdc
 +		_hurtAmount = std::clamp((_lastHealth - health) / 12.0f + 0.3f, 0.3f, 0.85f);
 +		_view->addShake(1.0f + _hurtAmount * 2.0f);
 +
-+		// Where it came from: the enemy shot that ended less than 0.8 seconds ago, or else an
-+		// alien striking us in melee (a hard jolt and blood over the view): one right beside us
++		// Ranged bearings come only from confirmed hits. Retain the close combat
++		// jolt and blood if there was no recent shot and an alien is right beside us
 +		// on the same level (any tile of a big one's footprint) that is aiming, which the game
-+		// has an attacker do from the blow until its hit has played out (MeleeAttackBState,
-+		// ExplosionBState). Anything else (a fall, fire, bleeding) has no direction. The point
-+		// is in voxels: the shot's origin, or the middle of the alien's tile at half a level's
-+		// height.
++		// has an attacker do until the blow has played out.
 +		double hurtFrom[3];
-+		const Uint32 enemyShotEnd = _view->getEnemyShotEnd(hurtFrom);
++		const Uint32 enemyShotEnd = _view->getEnemyShotEnd();
 +		const bool fromShot = enemyShotEnd && now - enemyShotEnd < 800;
 +		const BattleUnit *attacker = nullptr;
 +		if (!fromShot)
@@ -110278,7 +110419,7 @@ index 000000000..a34438bdc
 +
 +		// The arc towards it (none if we don't know where it came from), with blood for melee or
 +		// a heavy hit; melee also knocks the view aside, left or right (by the time), and up.
-+		_view->showHurt(fromShot || attacker ? hurtFrom : nullptr, _hurtAmount, attacker || _hurtAmount > 0.55f);
++		_view->showHurt(attacker ? hurtFrom : nullptr, _hurtAmount, attacker || _hurtAmount > 0.55f);
 +		if (attacker)
 +		{
 +			_view->addShake(2.5f);
@@ -121605,10 +121746,10 @@ index 000000000..9d6257def
 +}
 diff --git a/src/FirstPerson/FirstPersonView.h b/src/FirstPerson/FirstPersonView.h
 new file mode 100644
-index 000000000..43dd31da0
+index 000000000..505c4a928
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonView.h
-@@ -0,0 +1,2846 @@
+@@ -0,0 +1,2845 @@
 +#pragma once
 +/*
 + * ==============================================================================================
@@ -122614,8 +122755,8 @@ index 000000000..43dd31da0
 +	/// When window glass last broke in sight (0 never), for its sound: where (voxels), and how loud (0..1, returned).
 +	Uint32 getGlassBreakTick() const { return _glassBreakTick; }
 +	float getGlassBreak(float at[3]) const { std::copy(_glassBreakAt, _glassBreakAt + 3, at); return _glassBreakLoudness; }
-+	/// Where the last enemy shot came from and when it ended (0 none yet).
-+	Uint32 getEnemyShotEnd(double from[3]) const { std::copy(_enemyShotFrom, _enemyShotFrom + 3, from); return _enemyShotEnd; }
++	/// When the last enemy shot ended, to distinguish a nearby melee blow.
++	Uint32 getEnemyShotEnd() const { return _enemyShotEnd; }
 +	/// When our own last shot left the muzzle (for the weapon in hand's flash).
 +	Uint32 getOwnShotTick() const { return _ownShotTick; }
 +	/// The ammo our own last shot fired (null if unknown).
@@ -124120,7 +124261,6 @@ index 000000000..43dd31da0
 +	double _nearMissDirection[2] = {}; // which way it passed (x, y in the world)
 +	bool _nearMissDone = true;         // this shot already whizzed past
 +	bool _shotIsEnemy = false;         // the shot in flight is an enemy's
-+	double _enemyShotFrom[3] = {};     // where it came from
 +	Uint32 _enemyShotEnd = 0;          // when it ended
 +	// window glass breaking (see breakGlassAt): the last break heard, for the mode's sound
 +	Uint32 _glassBreakTick = 0;        // when (0 never)
@@ -135163,10 +135303,10 @@ index 000000000..a06b52017
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonViewShots.cpp b/src/FirstPerson/FirstPersonViewShots.cpp
 new file mode 100644
-index 000000000..7fe0e4ef3
+index 000000000..64115e428
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonViewShots.cpp
-@@ -0,0 +1,3053 @@
+@@ -0,0 +1,3049 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -137954,7 +138094,7 @@ index 000000000..7fe0e4ef3
 +	}
 +	if (_lastProjectile && _shotIsEnemy)
 +	{
-+		_enemyShotEnd = SDL_GetTicks(); // (a hit on our soldier right now came from _enemyShotFrom)
++		_enemyShotEnd = SDL_GetTicks();
 +	}
 +	if (_lastProjectile && !_lastProjectileThrown && !flyingOn && _shotTrail == TRAIL_BEAM)
 +	{
@@ -138073,10 +138213,6 @@ index 000000000..7fe0e4ef3
 +	}
 +	_shotIsEnemy = !ownShot && !_lastProjectileThrown;
 +	_nearMissDone = !_shotIsEnemy;
-+	if (_shotIsEnemy)
-+	{
-+		for (int axis = 0; axis < 3; ++axis) _enemyShotFrom[axis] = origin[axis];
-+	}
 +	// The game's path, from its first voxel to its last.
 +	const Position landsAt = projectile->getPosition(100000);
 +	for (int axis = 0; axis < 3; ++axis) _shotFrom[axis] = origin[axis];
@@ -177114,12 +177250,74 @@ index 000000000..3559cb7dd
 +#endif
 +
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
+diff --git a/src/FirstPerson/IncomingFire.h b/src/FirstPerson/IncomingFire.h
+new file mode 100644
+index 000000000..6cf2c4ea8
+--- /dev/null
++++ b/src/FirstPerson/IncomingFire.h
+@@ -0,0 +1,56 @@
++// GPL-3.0-or-later
++#pragma once
++
++#include <array>
++#include <cmath>
++#include <cstdint>
++
++namespace OpenXcom
++{
++
++/// Short-lived world bearings shared by the FPS HUD and minimap. Neither
++/// stores the shooter, range, exact position or a projectile pointer.
++class IncomingFire
++{
++public:
++	enum Kind { NearMiss, Absorbed, Wounded };
++	using Tick = std::uint32_t;
++
++	IncomingFire(Tick hitTime = 1500, Tick missTime = 600) : _hitTime(hitTime), _missTime(missTime) {}
++	void clear() { _cues = {}; }
++
++	/// Refresh one sector during a burst. A passing round cannot dim a hit.
++	void note(int dx, int dy, int elevation, Kind kind, Tick now)
++	{
++		if (!dx && !dy) return;
++		auto &cue = _cues[int(std::lround(std::atan2(dy, dx) / Step)) & 15];
++		if (cue.active && cue.kind != NearMiss && now - cue.start < _hitTime)
++		{
++			if (kind == NearMiss) return;
++			// A volley of mixed hits should not flicker between red and amber.
++			if (cue.kind == Wounded && now - cue.start < 200) kind = Wounded;
++		}
++		cue = { now, (elevation > 0) - (elevation < 0), kind, true };
++	}
++
++	/// Each display projects the same bearings relative to its own heading.
++	template<class Draw>
++	void forEach(Tick now, Draw draw) const
++	{
++		for (unsigned i = 0; i < _cues.size(); ++i)
++		{
++			const auto &cue = _cues[i];
++			if (!cue.active) continue;
++			const Tick age = now - cue.start, life = cue.kind == NearMiss ? _missTime : _hitTime;
++			if (age < life) draw(i * Step, cue.elevation, cue.kind, 1.0f - float(age) / life);
++		}
++	}
++
++private:
++	static constexpr double Step = 3.14159265358979323846 / 8;
++	struct Cue { Tick start; int elevation; Kind kind; bool active; };
++	std::array<Cue, 16> _cues = {};
++	Tick _hitTime, _missTime;
++};
++
++}
 diff --git a/src/FirstPerson/OptionsFirstPersonState.cpp b/src/FirstPerson/OptionsFirstPersonState.cpp
 new file mode 100644
-index 000000000..bdfee6cbf
+index 000000000..9e28f583b
 --- /dev/null
 +++ b/src/FirstPerson/OptionsFirstPersonState.cpp
-@@ -0,0 +1,1840 @@
+@@ -0,0 +1,1841 @@
 +/*
 + * ==============================================================================================
 + *  OpenXcom3D: a first-person 3D battlescape for OpenXcom Extended
@@ -177702,7 +177900,8 @@ index 000000000..bdfee6cbf
 +			"fpsNightSmokeOpacity", "fpsViewModel", "fpsLaserGlow", "fpsSpriteUpscale", "fpsUnitSize", "fpsMuzzleFlash", "fpsFlashlightReach", "fpsHitFlash", "fpsObliterationGore", "fpsObliterationLens", "fpsBloodTrails", "fpsUnderwaterBlood", "fpsWaterWarble", "fpsSmoothFire", "fpsScreenShake", "fpsNightVisionUnits", "fpsParticles", "fpsUfoLights",
 +			"fpsGhostParts", "fpsGhostOpacity", "fpsGhostOpenDoors", "fpsLiftBeams", "fpsSeeThroughCrops", "fpsSeeThroughCorpses", "fpsDiscreetEdge" } },
 +		{ "STR_FPS_SECTION_HUD", { "fpsCrosshair", "fpsCrosshairInfo", "fpsCrosshairCosts", "fpsCrosshairDamage", "fpsRangefinder", "fpsAccuracyLine", "fpsFriendlyFireWarning", "fpsBlastRadius", "fpsObstacleFlash", "fpsUnitNames", "fpsStatBars", "fpsCraftIcons",
-+			"fpsHitboxes", "fpsGlowingOutlines", "fpsHudIcons", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
++			"fpsHitboxes", "fpsGlowingOutlines", "fpsHudIcons", "fpsDownedIcons", "fpsFacingIcons", "fpsEnemyMarkers", "fpsWoundedMarkers", "fpsDamageNumbers", "fpsDamageOverkill", "fpsHitLogDetail", "fpsKillFeed",
++			"fpsIncomingFire", "fpsNearMissIndicator", "fpsCompass", "fpsCompassCosts", "fpsMiddleClickIdentify" } },
 +		{ "STR_FPS_SECTION_SOUND", { "fpsCombatMusic", "fpsHitSounds", "fpsAmbientSounds", "fpsBurstSoundFreeze" } },
 +		{ "STR_FPS_SECTION_CHEATS", { "fpsDoomMode", "fpsDoomIdkfa", "fpsDoomIddqd", "fpsDoomIdclip", "fpsDoomPrimeOnThrow", "fpsDoomFreeGrenades", "fpsDoomGrenadeFuse", "fpsFeedNative", "fpsFeedMiniHud", "fpsCommandFeed" } },
 +		{ "STR_FPS_SECTION_EXPERIMENTAL", { "fpsVoxelUnits", "fpsIso", "fpsIsoArt", "fpsIsoResolution", "fpsIsoEffects", "fpsIsoFlight", "fpsIsoSmoothFocus", "fpsIsoShotCamera", "fpsIsoWeather", "fpsIsoFlashlight", "fpsIsoLaser", "fpsIsoArcs", "fpsIsoAim", "fpsIsoEmptyCursor", "fpsIsoSmooth" } }, // (3DIso, research: experimental, the owner's word)
@@ -179103,10 +179302,10 @@ index 000000000..31873e0eb
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/ProjectileCamera.h b/src/FirstPerson/ProjectileCamera.h
 new file mode 100644
-index 000000000..a8baef76d
+index 000000000..e081ee441
 --- /dev/null
 +++ b/src/FirstPerson/ProjectileCamera.h
-@@ -0,0 +1,45 @@
+@@ -0,0 +1,83 @@
 +#pragma once
 +
 +#include "../Battlescape/Position.h"
@@ -179114,37 +179313,75 @@ index 000000000..a8baef76d
 +namespace OpenXcom
 +{
 +
-+// One decision per firing action, including gaps between rounds and their explosions.
-+// The intended tile stays fixed even if the projectile misses or a burst sweeps several tiles.
++// One return point per firing action, shared by the burst and its explosions.
 +struct ProjectileCamera
 +{
 +	enum Mode { Smart, Fixed, Classic };
 +
 +	Mode mode = Classic; // idle maps use the engine's normal camera
 +	Position target, before, after;
++	Position focus, impact; // voxels, including the actual height of an impact
 +	bool player = false, pending = false, framed = false, moved = false;
++	bool burst = false, lastRound = true, entered = false, hitPending = false;
 +
 +	void begin(int option, bool suppress, bool playerShot, const Position &aim)
 +	{
 +		*this = ProjectileCamera();
 +		mode = suppress || option == Fixed ? Fixed : option == Classic ? Classic : Smart;
 +		target = aim;
++		focus = aim.toVoxel() + Position(8, 8, 12);
 +		player = playerShot;
 +		pending = mode == Smart;
 +	}
 +
 +	bool steady() const { return mode != Classic; }
 +
-+	// Both renderers may draw the same round. Only the first visible frame gets a decision.
++	// Initially frame the intended tile once, even if the shooter is off screen.
 +	bool frame(bool targetOnScreen, const Position &current)
 +	{
 +		if (!pending) return false;
 +		pending = false;
 +		framed = true;
-+		if (targetOnScreen) return false;
-+		before = current;
-+		moved = true;
-+		return true;
++		before = after = current;
++		moved = !targetOnScreen;
++		return moved;
++	}
++
++	// OXCE knows when another round is coming. Use that decision rather than
++	// a timer, so a minigun stays steady at every frame rate and game speed.
++	void newRound(bool last)
++	{
++		burst |= !last;
++		lastRound = last;
++		entered = false;
++	}
++
++	// A fast round can land between two draws. Keep its real centre, independently
++	// of the projectile's lifetime and the scattered sprites of a large explosion.
++	void landed(const Position &voxel, bool blast = false)
++	{
++		// Hold the target through repeated bullet puffs. A real blast still matters.
++		if (mode != Smart || (!lastRound && !blast)) return;
++		impact = voxel;
++		hitPending = true;
++	}
++
++	bool follow(bool onScreen, bool hit, const Position &current)
++	{
++		if (!framed) return false;
++		if (current != after)
++		{
++			// The player took control. Stop following for the rest of this action.
++			mode = Fixed;
++			framed = moved = false;
++			return false;
++		}
++		// Only track flight for single shots. Even the final tracer of a burst
++		// can leave the map just before the view returns. Its actual hit still counts.
++		const bool escaped = !onScreen && (entered || hit);
++		entered = !burst && onScreen && !hit;
++		moved |= escaped;
++		return escaped;
 +	}
 +
 +	// A manual pan or level change during a burst takes priority over our return.

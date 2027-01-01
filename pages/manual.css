@@ -290,6 +290,7 @@
   #manual .option-sheet dl, #manual .symbol-table { flex: 1 0 auto; display: flex; flex-direction: column; }
   #manual .option-sheet dl > div, #manual .symbol-table > div { flex: 1 0 auto; }
   #manual .option-sheet dl > div { align-items: center; padding: 1.6mm .75mm; grid-template-columns: 43mm 1fr; gap: 3.5mm; }
+  #manual #options-status dl > div { padding-block: .6mm; }
   #manual .option-sheet dd { font: 10.65pt/1.28 Arial, sans-serif; }
   #manual .choices { font: 9.75pt/1.25 var(--book-mono); color: #1d3b52; margin-bottom: .9mm; }
   #manual .choices b { color: #102449; background: #ffea98; padding: .1mm .65mm; }

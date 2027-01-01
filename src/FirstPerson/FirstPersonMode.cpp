@@ -4449,6 +4449,7 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 			if (shown(surface)) blitShown(surface, target);
 		}
 		if (enemyButtons) drawEnemyButtons(target);
+		drawIncomingFire(target, now);
 	}
 	else
 	{
@@ -4460,6 +4461,7 @@ void FirstPersonMode::drawOverlays(SDL_Surface *target, bool forHud, bool compos
 			if (shown(surface)) blitShown(surface, _canvas->getSurface());
 		}
 		if (enemyButtons) drawEnemyButtons(_canvas->getSurface());
+		drawIncomingFire(_canvas->getSurface(), now);
 		if (!composing)
 		{
 			magnify(target, _canvas->getSurface(), true);
@@ -4944,22 +4946,22 @@ void FirstPersonMode::updateIsoView()
 		}
 		else if (!cameraKeys) _isoResetAsked = false;
 		const auto &actionCamera = map->projectileCamera();
+		bool followMiss = false;
 		if (actionCamera.steady())
 		{
 			// Smart and Fixed already suppress the map's per-round tracking. A previous Classic
 			// hold must not compete with this action or re-enable tracking between rounds.
 			if (_isoFollowHeld) { map->setFollowProjectile(true); _isoFollowHeld = false; }
 			_isoHold = IsoHold();
-			if (cameraShown && map->needsProjectileFocus())
+			if (cameraShown && actionCamera.mode == ProjectileCamera::Smart)
 			{
-				const Camera *camera = map->getCamera();
-				const Position aim = actionCamera.target;
-				const int level = camera->getViewLevel();
-				const bool shown = camera->getShowSingleLayer() ? aim.z == level : aim.z <= level || camera->getShowAllLayers();
-				// Test the last actual projection. The optional zoom will do its own pan.
+				// Test flight against the picture as drawn, including rotation, zoom and HUD.
 				_isoHold.offset[0] = _isoDrawn[0];
 				_isoHold.offset[1] = _isoDrawn[1];
-				map->frameProjectile(shown && (Options::fpsIsoShotCamera || isoPictureShows(aim.toVoxel() + Position(8, 8, 12))));
+				followMiss = map->updateProjectileCamera([this](const Position &point)
+				{
+					return isoPictureShows(point);
+				}, Options::fpsIsoShotCamera);
 			}
 		}
 		else
@@ -5032,7 +5034,7 @@ void FirstPersonMode::updateIsoView()
 		const bool snapFocus = map->getCamera()->takeFocusChange() && !Options::fpsIsoSmoothFocus;
 		const bool newFocus = snapFocus && !map->getProjectile() && map->getExplosions()->empty() && !actionCamera.framed;
 		if (newFocus) _isoHold = IsoHold(); // Don't wait out the previous burst on a new unit.
-		if (snapFocus) _isoCutSet = false; // Show the event's floor immediately.
+		if (snapFocus || followMiss) _isoCutSet = false; // Show the event's floor immediately.
 
 		// The shot camera (setting "3DIso shot camera"): a shot zoomed in on (1.6 times, up to 3) and followed, its blasts held
 		// a moment (IsoShotHold), then back to the zoom it set off from and the map's offset; a shot after it carries on.
@@ -5063,11 +5065,10 @@ void FirstPersonMode::updateIsoView()
 				// for it and for the burst's next rounds that fit the same frame, not swung from the gun to the target and back
 				// each round; the owner: "the bullet camera does not need to follow each shot what results in twitchy camera
 				// jerking from the rifle to enemy - even if they could be seen on the same screen". A longer one followed.)
-				// Smart holds one known tile even while no round is airborne. Never chase
-				// the trajectory or recompute the frame from a later round in the volley.
+				// Smart keeps the last focus between rounds, including a miss or blast.
 				if (actionCamera.framed)
 				{
-					const Position centre = actionCamera.target.toVoxel() + Position(8, 8, 12);
+					const Position centre = actionCamera.focus;
 					shotCamera.frame[0] = centre.x;
 					shotCamera.frame[1] = centre.y;
 					shotCamera.frame[2] = centre.z;
@@ -5118,7 +5119,7 @@ void FirstPersonMode::updateIsoView()
 			// (the player dragging the map: the picture on the offset at once, the point taken staying under the mouse, as on the
 			// map; a player, GitHub issue #291: the unit's marker and the mouse moved ahead of the picture gliding after them)
 			const bool holding = _isoHold.on && !_isoHold.released;
-			const bool cut = (_isoHold.on && _isoHold.released) || (!holding && (snapFocus || _state->_isMouseScrolling));
+			const bool cut = followMiss || (_isoHold.on && _isoHold.released) || (!holding && (snapFocus || _state->_isMouseScrolling));
 			const double shownBefore[2] = { _isoShown[0], _isoShown[1] };
 			const double goal[3] = { holding ? _isoHold.offset[0] : target[0], holding ? _isoHold.offset[1] : target[1], pivotZ };
 			followIsoOffset(_isoShown, goal, seconds, cut || !_isoShownSet);
@@ -5148,7 +5149,7 @@ void FirstPersonMode::updateIsoView()
 				// leaves the map's screen, and back, moves the pan with it, not the picture)
 				if (onShot && _isoShownSet) shotCamera.pan[axis] += _isoShown[axis] - shownBefore[axis];
 				shotCamera.pan[axis] += (wanted - shotCamera.pan[axis]) * isoCameraFollow(seconds, shotCamera.phase == 3 ? 6.0 : 9.0);
-				if (std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
+				if (followMiss || std::abs(wanted - shotCamera.pan[axis]) < 0.05) shotCamera.pan[axis] = wanted;
 			}
 			_isoShownSet = true;
 			if (shotCamera.phase == 3 && shotCamera.pan[0] == 0.0 && shotCamera.pan[1] == 0.0 && std::abs(_isoZoom - _isoZoomTarget) < 1e-3) shotCamera.phase = 0;

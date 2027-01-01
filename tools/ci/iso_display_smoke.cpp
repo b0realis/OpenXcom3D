@@ -9,6 +9,7 @@
 #include "Engine/SurfaceSet.h"
 #include "FirstPerson/FirstPersonHudIcons.h"
 #include "FirstPerson/FirstPersonMinimap.h"
+#include "FirstPerson/IncomingFire.h"
 #include "FirstPerson/ProjectileCamera.h"
 // Tests the real view-to-display handoff without original game assets.
 // Run with check_iso_display.py after building the patched engine.
@@ -703,6 +704,57 @@ static void checkTerrainJoins(Game &game)
 static void checkRendererCaches(Game &game);
 static void checkBloodGuess(Game &game);
 
+static void checkIncomingFire()
+{
+	IncomingFire fire;
+	struct Cue { double angle; int elevation; IncomingFire::Kind kind; float opacity; };
+	auto sample = [&](Uint32 now)
+	{
+		std::vector<Cue> cues;
+		fire.forEach(now, [&](double angle, int elevation, IncomingFire::Kind kind, float opacity)
+		{
+			cues.push_back({ angle, elevation, kind, opacity });
+		});
+		return cues;
+	};
+
+	fire.note(0, 0, 1, IncomingFire::Wounded, 100);
+	require(sample(100).empty(), "Unknown bearing produced an incoming fire cue");
+	fire.note(10, 0, 1, IncomingFire::Wounded, 100);
+	fire.note(0, -4, -1, IncomingFire::Absorbed, 200);
+	const auto crossfire = sample(250);
+	require(crossfire.size() == 2 && crossfire[0].kind != crossfire[1].kind, "Crossfire lost a direction");
+	for (const auto &cue : crossfire)
+	{
+		if (cue.kind == IncomingFire::Wounded)
+			require(std::cos(cue.angle) > 0.99 && cue.elevation == 1, "Wound bearing or height changed");
+		else
+			require(cue.kind == IncomingFire::Absorbed && std::sin(cue.angle) < -0.99 && cue.elevation == -1,
+				"Armour hit bearing or height changed");
+	}
+
+	// Slightly different trajectories in one sector refresh a single marker.
+	fire.note(10, 1, 1, IncomingFire::Wounded, 1400);
+	fire.note(8, 0, 0, IncomingFire::NearMiss, 1500);
+	const auto burst = sample(1700);
+	require(burst.size() == 1 && burst[0].kind == IncomingFire::Wounded && burst[0].elevation == 1,
+		"A near miss displaced a hit or the other sector did not expire");
+	const auto fading = sample(2600);
+	require(fading.size() == 1 && fading[0].opacity < burst[0].opacity && fading[0].opacity > 0, "Hit did not fade");
+	require(sample(2900).empty(), "Burst marker outlived its last hit");
+
+	// Switching soldiers must clear live cues without waiting for a timer.
+	fire.note(-5, 0, 0, IncomingFire::Absorbed, 3000);
+	fire.clear();
+	require(sample(3000).empty(), "Incoming fire carried over to a different soldier");
+	const Uint32 start = 0xffffffffu - 299u;
+	fire.note(1, 1, 0, IncomingFire::NearMiss, start);
+	const auto wrapped = sample(0);
+	require(wrapped.size() == 1 && wrapped[0].kind == IncomingFire::NearMiss && wrapped[0].elevation == 0,
+		"Near miss lost at tick rollover");
+	require(sample(300).empty(), "Near miss lasted beyond 600 ms at tick rollover");
+}
+
 static void checkProjectileCamera()
 {
 	ProjectileCamera camera;
@@ -710,23 +762,63 @@ static void checkProjectileCamera()
 	camera.begin(ProjectileCamera::Smart, false, true, target);
 	require(camera.frame(false, original), "Distant target was not framed");
 	camera.after = focus;
+	// Each minigun tracer starts off screen, crosses the target and goes wide.
+	// Hold the view through the burst, including the individual impact puffs.
 	for (int round = 1; round < 30; ++round)
+	{
+		camera.newRound(false);
 		require(!camera.frame(false, focus), "Burst refocused between rounds");
+		require(!camera.follow(false, false, focus), "Burst jumped back to the muzzle");
+		require(!camera.follow(true, false, focus) && !camera.follow(false, false, focus), "Burst followed a stray tracer");
+		camera.landed(target.toVoxel());
+		require(!camera.hitPending, "Burst followed a stray impact puff");
+	}
+	camera.newRound(true);
+	require(!camera.follow(true, false, focus) && !camera.follow(false, false, focus), "Burst chased the last tracer");
+	camera.landed(target.toVoxel());
+	require(camera.hitPending && camera.follow(false, true, focus), "Lost the final impact of a burst");
 	require(camera.shouldReturn(focus) && camera.before == original, "Burst lost the starting view");
 	require(!camera.shouldReturn(focus + Position(1, 0, 0)), "Burst overwrote a manual pan");
 	require(!camera.shouldReturn(focus + Position(0, 0, 1)), "Burst overwrote a floor change");
+
+	// A miss can leave the viewport even though the intended tile is visible.
+	// Model Map's offset updates after both the flight and the final blast.
+	const Position blast(-180, 90, 1);
 	camera.begin(ProjectileCamera::Smart, false, true, target);
 	require(!camera.frame(true, original) && !camera.frame(false, original), "Visible target moved the camera");
 	require(!camera.shouldReturn(original), "Visible shot retained the last burst's return");
+	require(!camera.follow(true, false, original) && camera.follow(false, false, original), "Miss escaped the viewport");
+	camera.after = focus;
+	require(!camera.follow(true, false, focus) && camera.follow(false, true, focus), "Off-screen blast was missed");
+	camera.after = blast;
+	require(camera.before == original && camera.shouldReturn(blast), "Blast replaced the original return position");
+
+	// A blocked or skipped round may land before it ever enters the picture.
+	camera.begin(ProjectileCamera::Smart, false, true, target);
+	camera.frame(true, original);
+	require(!camera.follow(false, false, original) && camera.follow(false, true, original), "Unseen approach lost its impact");
+	camera.after = blast;
+	const Position pan = blast + Position(12, 0, 0);
+	camera.newRound(false);
+	camera.landed(blast, true);
+	require(camera.hitPending && camera.impact == blast, "Lost a mid-burst explosion");
+	require(!camera.follow(false, true, pan) && !camera.shouldReturn(pan), "Later impact overrode a manual pan");
+
+	camera.begin(ProjectileCamera::Smart, false, true, target);
+	camera.frame(true, original);
+	const Position upstairs = original + Position(0, 0, 1);
+	require(!camera.follow(false, true, upstairs) && !camera.shouldReturn(upstairs), "Miss undid a manual floor change");
+
 	for (int mode = ProjectileCamera::Smart; mode <= ProjectileCamera::Classic; ++mode)
 	{
 		camera.begin(mode, true, true, target);
 		require(camera.mode == ProjectileCamera::Fixed && !camera.frame(false, original), "Alt or no-follow rule ignored");
+		require(!camera.follow(false, true, original), "Impact ignored Alt or no-follow rule");
 	}
 	camera.begin(ProjectileCamera::Fixed, false, false, target);
-	require(camera.steady() && !camera.frame(false, original), "Fixed followed a round");
+	require(camera.steady() && !camera.frame(false, original) && !camera.follow(false, true, original), "Fixed followed a round");
 	camera.begin(ProjectileCamera::Classic, false, false, target);
-	require(!camera.steady() && !camera.pending, "Classic suppressed normal tracking");
+	require(!camera.steady() && !camera.pending && !camera.follow(false, true, original), "Smart interfered with Classic");
 }
 
 // #389. Disconnected specks of ink should give a cloud with depth, even
@@ -4525,6 +4617,7 @@ int main(int argc, char **argv)
 		checkBodyDropAndDiscovery();
 		checkSlidingDoorPaint();
 		checkMinimap();
+		checkIncomingFire();
 		checkDroneInset();
 		checkProjectileCamera();
 		checkMarkerScale();
