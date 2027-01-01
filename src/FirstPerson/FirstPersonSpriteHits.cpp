@@ -74,6 +74,7 @@
 #include "../Engine/Logger.h"
 #include "../Engine/Options.h"
 #include "../Engine/Surface.h"
+#include "../Engine/SurfaceSet.h"
 #include "../Mod/Armor.h"
 #include "../Mod/MapData.h"
 #include "../Mod/Mod.h"
@@ -86,6 +87,60 @@ namespace OpenXcom
 {
 namespace FirstPerson
 {
+
+// Some sheets contain one or two pixels from an adjacent cell. At eye level
+// these become floating squares. Only touch the known positions in the copy
+// used for the camera and its silhouette. Keep connected details and effects.
+void cleanSpriteEdges(const BattleUnit *unit, Surface &frame)
+{
+	const auto &sheet = unit->getArmor()->getSpriteSheet();
+	auto clearIsolated = [&](int x, int y, int w, int h) {
+		for (int j = y - 2; j < y + h + 2; ++j)
+			for (int i = x - 2; i < x + w + 2; ++i)
+				if ((i < x || i >= x + w || j < y || j >= y + h) && frame.getPixel(i, j))
+					return;
+		for (int j = y; j < y + h; ++j)
+			for (int i = x; i < x + w; ++i)
+				frame.setPixel(i, j, 0);
+	};
+	if (unit->getArmor()->getSize() == 1)
+	{
+		// In the 32x40 sheets, the top left corner is at (16,8).
+		if ((frame.getPixel(16, 8) || frame.getPixel(16, 9))
+			&& (sheet == "REPTOID_COMMANDO.PCK" || sheet == "REPTOID_SHADOW.PCK"
+				|| sheet == "XCOM_CLERGY_H.PCK" || sheet == "FORCE_WARSUIT_H.PCK" || sheet == "XNEKO_041.PCK"
+				|| sheet == "CROC.PCK" || sheet == "LOBSTERMAN_BLUE.PCK" || sheet == "MTN_1.PCK"
+				|| sheet == "MTN_2.PCK" || sheet == "PIR_725.PCK"))
+			clearIsolated(16, 8, 1, 2);
+		else if ((frame.getPixel(37, 47) || frame.getPixel(28, 47))
+			&& (sheet == "ANTMAN_WORKER.PCK" || sheet == "ANTMAN_WARRIOR.PCK" || sheet == "CLICKOR.PCK"))
+		{
+			clearIsolated(37, 47, 1, 1);
+			clearIsolated(28, 47, 1, 1);
+		}
+		else if (frame.getPixel(17, 22) && sheet == "ETHEREAL_GRAND_MASTER.PCK")
+			clearIsolated(17, 22, 1, 1);
+	}
+	else if (sheet == "HELLCRAB.PCK")
+	{
+		clearIsolated(32, 8, 2, 1);
+		clearIsolated(14, 16, 1, 1);
+	}
+	else if (sheet == "DEM_8.PCK" || sheet == "DOOM_PINKY.PCK")
+		clearIsolated(0, 55, 1, 1);
+	else if (sheet == "SALAMANDRON.PCK" || sheet == "GHOST_DINOSAUR.PCK")
+		clearIsolated(31, 63, 2, 1);
+	else if (sheet == "BULLFROG.PCK" || sheet == "BADASS_CHRYSSALID.PCK")
+	{
+		clearIsolated(7, 50, 1, 1);
+		clearIsolated(53, 49, 2, sheet == "BULLFROG.PCK" ? 2 : 3);
+		if (sheet == "BULLFROG.PCK")
+		{
+			clearIsolated(49, 53, 1, 1);
+			clearIsolated(46, 45, 1, 3);
+		}
+	}
+}
 
 UnitFrameBounds unitFrameBounds(const BattleUnit *unit)
 {
@@ -255,6 +310,7 @@ const Picture &pictureOf(SavedBattleGame *save, const BattleUnit *unit, int rota
 			unitSprite.draw(unit, 2, 0, 16, 0, mask, false);
 			unitSprite.draw(unit, 3, 16, 24, 0, mask, false);
 		}
+		if (firstPerson) cleanSpriteEdges(unit, *cache.buffer);
 	}
 	picture.pose = pose;
 	picture.pixels.assign((size_t)SpriteBufferSize * SpriteBufferSize, 0);
@@ -1085,8 +1141,7 @@ static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *s
 	if (!rules.isEnabled()) return nullptr;
 	const Armor *armor = unit->getArmor();
 	const auto *art = rules.turretSprite(armor->getSpriteSheet(), armor->getType());
-	if (!art || art->size != armor->getSize() || (!art->unit.empty() && art->unit != unit->getType())
-		|| (save->getDepth() && armor->drawBubbles() && !unit->getFloorAbove() && unit->getBreathExhaleFrame() >= 0))
+	if (!art || art->size != armor->getSize() || (!art->unit.empty() && art->unit != unit->getType()))
 		return nullptr;
 	if (falling)
 	{
@@ -1096,7 +1151,7 @@ static const RuleFirstPerson::TurretSprite *eyeLevelArt(const SavedBattleGame *s
 	else if (unit->isOut() || unit->getStatus() == STATUS_COLLAPSING || unit->getFire() > 0)
 		return nullptr;
 	const int type = unit->getTurretType();
-	if (!art->mounts.empty() && (type < 0 || (size_t)type >= art->mounts.size() || art->mounts[type] < 0)) return nullptr;
+	if (!art->mounts.empty() && art->mountRow(type) < 0) return nullptr;
 	return art;
 }
 
@@ -1124,7 +1179,7 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 	// A swivelling gun recoils independently of its chassis. A wreck is
 	// a single silhouette facing with the hull, even on a turreted unit.
 	const bool mounted = fall < 0.0 && !art->mounts.empty();
-	int mount = mounted ? art->mounts[type] : -1;
+	int mount = mounted ? art->mountRow(type) : -1;
 	if (fall >= 0.0)
 	{
 		const auto &rows = Options::fpsMuzzleFlash ? art->destroy : art->collapse;
@@ -1187,6 +1242,16 @@ bool drawTurretFrame(const SavedBattleGame *save, const BattleUnit *unit, int ro
 		{
 			for (int x = 0; x < width; ++x) if (dst[x]) dst[x] = tint[dst[x]];
 		}
+	}
+	// Match UnitSprite's exhale height. A 2x2 walker has a single centered
+	// breathing point. Switching the whole body back to isometric art for
+	// each bubble would briefly change its shape and weapon direction.
+	const int breath = unit->getBreathExhaleFrame();
+	if (breath >= 0 && save->getDepth() && unit->getArmor()->drawBubbles() && !unit->getFloorAbove())
+	{
+		auto *set = const_cast<Mod *>(save->getMod())->getSurfaceSet("BREATH-1.PCK", false);
+		if (auto *bubble = set ? set->getFrame(breath) : nullptr)
+			bubble->blitNShade(&buffer, 16, (art->size == 2 ? 8 : 0) - unit->getHeight(), 0, GraphSubset(width, width));
 	}
 	return true;
 }

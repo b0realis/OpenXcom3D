@@ -123,6 +123,9 @@ int unitViewRotation(const double eye[3], const double feet[3]);
 struct UnitFrameBounds { int rows, height; };
 UnitFrameBounds unitFrameBounds(const BattleUnit *unit);
 
+/// Remove known isolated sheet-edge pixels from a composed FPS frame only.
+void cleanSpriteEdges(const BattleUnit *unit, Surface &frame);
+
 /// Placement shared by the rendered frame, its silhouette and reflections.
 struct HoverFit { int anchor; double scale; };
 HoverFit fitHoverSprite(int anchor, const Uint8 *pixels, int pitch, double room, double scale, bool wading = false,

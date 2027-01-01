@@ -3954,10 +3954,31 @@ static void checkCameraAtlas(const std::string &rulesPath)
 				}
 				++combatSets;
 			}
+			if (art->fixedMount != -1) checkRow(art->fixedMount);
 			for (int row : art->mounts) if (row != -1) checkRow(row);
 		}
 	};
 	checkSheets(root);
+	// The same armour has a turret in Final Mod Pack and a fixed gun in XCF.
+	const auto *laser = table.turretSprite("TANK2.PCK", "STR_SECTOPOD_LASER_ARMOR");
+	require(laser && laser->mountRow(2) >= 0 && laser->mountRow(-1) >= 0 && laser->mountRow(0) == -1
+		&& !table.turretSprite("TANK2.PCK"), "Sectopod lost its weapon or overrode an unrelated tank");
+	const auto *marker = table.turretSprite("TAUDRONEbattlePLAYER.PCK", "STR_TAUDRONE_MARKER_ARMOR_GV");
+	const auto *gun = table.turretSprite("TAUDRONEbattlePLAYER.PCK", "STR_TAUDRONE_GUN_ARMOR_GV");
+	require(marker && gun && marker->body != gun->body, "Tau gun and marker drones share a weapon");
+	for (const char *sheet : {"ACAR_BD.PCK", "XCARS11.PCK", "PIR_TANK.PCK", "PIR_TANK_L.PCK",
+		"MSDF_TANK.PCK", "PROBE_SPRITESHEET.PCK"})
+	{
+		const auto *vehicle = table.turretSprite(sheet);
+		require(vehicle && vehicle->walk.size() == 4, "Missing vehicle motion");
+		distinct(vehicle->walk);
+	}
+	table.setActiveMods("xcom1", {"40k"});
+	require(table.deploymentHeight("STR_ORKBASE1", 7) == 7, "Ork map change leaked into stock rules");
+	table.setActiveMods("xcom1", {"40k", "OpenXcom3D"});
+	require(table.deploymentHeight("STR_ORKBASE1", 7) == 9 && table.deploymentHeight("STR_ORKBASE_START", 7) == 9
+		&& table.deploymentHeight("STR_ORKBASE1", 12) == 12 && table.deploymentHeight("STR_OTHER", 7) == 7,
+		"Ork base must fit nine-storey AULTA blocks without changing other deployments");
 	const auto *sentinel = table.turretSprite("ADEPTASSENTINEL_HBOLTER.PCK");
 	require(sentinel && sentinel->size == 2 && sentinel->walk.size() == 8,
 		"Missing Sentinel walking cycle");
@@ -3969,6 +3990,9 @@ static void checkCameraAtlas(const std::string &rulesPath)
 	table.load(root["piratez"]);
 	checkSheets(root["piratez"]);
 	require(combatSets == 21, "Missing X-Piratez combat animations");
+	const auto *rat = table.turretSprite("GIANTRAT.PCK", "GIANT_RAT_ARMOR");
+	require(rat && rat->walk.size() == 8, "Missing Giant Rat stride");
+	distinct(rat->walk);
 	const auto *hunter = table.turretSprite("MAR_9.PCK", "MARSEC_HUNTER_DRONE_ARMOR");
 	require(hunter && hunter->hover.size() == 4, "Hunter lost its hover cycle");
 	distinct(hunter->hover);
@@ -4149,6 +4173,7 @@ static void checkTurretSprites()
 	YAML::YamlRootNodeReader atlasRules(YAML::YamlString(
 		"enabled: true\nturretSprites:\n"
 		"  - {sheet: TEST.PCK, size: 1, body: 0, mounts: [1, -1, 2], fire: [0, 1], destroy: [1, 0], recoil: [1], collapse: [0]}\n"
+		"  - {sheet: FIXED.PCK, size: 1, body: 0, mounts: [-1, 1], fixedMount: 1}\n"
 		"  - {sheet: DISC.PCK, size: 2, body: 0}\n"
 		"  - {sheet: SHARED.PCK, unit: ONLY_FIELD_GUN, size: 1, body: 0}\n"
 		"  - {sheet: CREW.PCK, armor: TEST_ARMOR, size: 1, body: 1}\n"
@@ -4215,6 +4240,24 @@ static void checkTurretSprites()
 		unit.setTurretType(type);
 		require(!draw(0), "Invalid or unknown mount must keep the original sprite");
 	}
+	armor.*member(TestSheet{}) = "FIXED.PCK";
+	unit.setTurretType(-1);
+	unit.*member(TestTurret{}) = 2;
+	require(draw(0) && frame.getPixel(32, 32) == 64, "Fixed mount turned away from its hull");
+	unit.setTurretType(0);
+	require(!draw(0), "Unknown turret inherited the fixed mount");
+	frame.clear();
+	frame.setPixel(16, 8, 41);
+	FirstPerson::cleanSpriteEdges(&unit, frame);
+	require(frame.getPixel(16, 8) == 41, "Unrelated sheet lost a pixel");
+	armor.*member(TestSheet{}) = "REPTOID_COMMANDO.PCK";
+	frame.setPixel(16, 9, 42);
+	frame.setPixel(16, 10, 43);
+	FirstPerson::cleanSpriteEdges(&unit, frame);
+	require(frame.getPixel(16, 8) == 41, "Connected detail mistaken for sheet bleed");
+	frame.setPixel(16, 10, 0);
+	FirstPerson::cleanSpriteEdges(&unit, frame);
+	require(!frame.getPixel(16, 8) && !frame.getPixel(16, 9), "Isolated pixels above Reptoid survived");
 	armor.*member(TestSheet{}) = "DISC.PCK";
 	require(!draw(0), "A one-tile unit inherited a two-tile disc with the same sheet name");
 	armor.*member(TestSheet{}) = "SHARED.PCK";

@@ -3,6 +3,7 @@ firstPerson:
   # X-Piratez overrides.
   piratez:
     turretSprites:
+      - { sheet: GIANTRAT.PCK, armor: GIANT_RAT_ARMOR, size: 1, body: 1198, walk: [1199, 1200, 1201, 1202, 1203, 1204, 1205, 1206] }
       - { sheet: RECONDRONE.PCK, size: 1, body: 122, hover: [122, 123, 124, 125] }
       - { sheet: PILLBOX.PCK, size: 2, body: 156 }
       # Other units can share the same sheet. Keep this crew and carriage together.
@@ -117,9 +118,27 @@ firstPerson:
   # The hover cycle follows battle time, walk follows the movement phase.
   # Use armor for weapon variants that share a sheet, unit for a single actor.
   # Unmatched variants keep their own sprites unless the sheet has a default.
-  # Mounts are indexed by turret type. -1 or an unknown type keeps the mod art.
+  # Mounts are indexed by turret type. A missing slot keeps the mod art.
+  # fixedMount selects a hull-facing weapon only when the unit has no turret.
   turretAtlas: Resources/OpenXcom3D/Turrets.png
   turretSprites:
+    # The upper weapon turns separately on Final Mod Pack vehicles.
+    # The X-Com Files equips the same shells as fixed weapons on armor.
+    - { sheet: SECTOPOD_GAUSS.PCK, armor: STR_SECTOPOD_GAUSS_ARMOR, size: 2, body: 988, walk: [989, 989, 990, 990, 991, 991, 992, 992], mounts: [-1, -1, 1003], fixedMount: 1004 }
+    - { sheet: TANK2.PCK, armor: STR_SECTOPOD_LASER_ARMOR, size: 2, body: 993, walk: [994, 994, 995, 995, 996, 996, 997, 997], mounts: [-1, -1, 1005], fixedMount: 1005 }
+    - { sheet: TANK3.PCK, armor: STR_SECTOPOD_PLASMA_ARMOR, size: 2, body: 998, walk: [999, 999, 1000, 1000, 1001, 1001, 1002, 1002], mounts: [-1, -1, -1, 1006], fixedMount: 1006 }
+    - { sheet: SECTOPOD_RAILGUN.PCK, armor: STR_SECTOPOD_RAILGUN_ARMOR, size: 2, body: 993, walk: [994, 994, 995, 995, 996, 996, 997, 997], mounts: [-1, -1, 1007], fixedMount: 1007 }
+    - { sheet: X_ROB.PCK, armor: SECTOPOD_ARMOR, size: 2, body: 1008, walk: [1009, 1009, 1010, 1010, 1011, 1011, 1012, 1012] }
+    - { sheet: X_ROB.PCK, armor: STR_SECTOPOD_ARMOR, size: 2, body: 1008, walk: [1009, 1009, 1010, 1010, 1011, 1011, 1012, 1012] }
+    - { sheet: X_ROB_2.PCK, armor: SECTOPOD_ARMOR_A, size: 2, body: 1013, walk: [1014, 1014, 1015, 1015, 1016, 1016, 1017, 1017] }
+    - { sheet: XTR_1.PCK, armor: SECTOPOD_ARMOR_2, size: 2, body: 1018, walk: [1019, 1019, 1020, 1020, 1021, 1021, 1022, 1022] }
+    - { sheet: CYBERPOD_PLASMA.PCK, armor: CYBERPOD_ARMOR, size: 2, body: 1023, walk: [1024, 1024, 1025, 1025, 1026, 1026, 1027, 1027] }
+    - { sheet: SYNDICATE_WALKER.PCK, armor: STR_SYNDICATE_WALKER_ARMOR, size: 2, body: 1028, walk: [1029, 1029, 1030, 1030, 1031, 1031, 1032, 1032] }
+    - { sheet: MIBSECT.PCK, armor: STR_MIB_SECTOPOD_ARMOR, size: 2, body: 1033, walk: [1034, 1034, 1035, 1035, 1036, 1036, 1037, 1037] }
+    - { sheet: SECTOPOD_MINIGUN.PCK, armor: STR_SECTOPOD_MINIGUN_ARMOR, size: 2, body: 1038, walk: [1039, 1039, 1040, 1040, 1041, 1041, 1042, 1042] }
+    - { sheet: SECTOPOD_MASS_DRIVER.PCK, armor: STR_SECTOPOD_MASS_DRIVER_ARMOR, size: 2, body: 1043, walk: [1044, 1044, 1045, 1045, 1046, 1046, 1047, 1047] }
+    - { sheet: WALKERSHEET.PCK, armor: STR_WALKER_UC, size: 2, body: 1048, walk: [1049, 1049, 1050, 1050, 1051, 1051, 1052, 1052] }
+    - { sheet: WALKERSHEET2.PCK, armor: STR_WALKER2_UC, size: 2, body: 1053, walk: [1054, 1054, 1055, 1055, 1056, 1056, 1057, 1057] }
     # 40k and ROSIGMA Sentinels. Separate planted stance, then four two-tick strides.
     - { sheet: SENTPD.PCK, size: 2, body: 434, walk: [435, 435, 436, 436, 437, 437, 438, 438] }
     - { sheet: SENT_HEAVY_PLASMA.PCK, size: 2, body: 439, walk: [440, 440, 441, 441, 442, 442, 443, 443] }
@@ -156,19 +175,19 @@ firstPerson:
     - { sheet: TIGER_TURRET_PIR.PCK, size: 2, body: 9 }
     - { sheet: TIGER_TURRET.PCK, size: 2, body: 10 }
     - { sheet: TURRET_ALLOY.PCK, size: 1, body: 11 }
-    - { sheet: MAR_8.PCK, size: 1, body: 12 }
+    - { sheet: MAR_8.PCK, size: 1, body: 12, walk: [1078, 1078, 1079, 1079, 1080, 1080, 1081, 1081] }
     - { sheet: TANKS.PCK, size: 2, body: 13, hover: [14, 63, 64, 65], mounts: [15, 16, 17, 18, 19] }
     - { sheet: TANK01.PCK, size: 2, body: 20, hover: [21, 66, 67, 68], walk: [20, 69, 70, 71], mounts: [22, 23, 24, 25, 26] }
     - { sheet: XCARS_NAZ.PCK, size: 2, body: 27, mounts: [-1, -1, -1, -1, -1, 56] }
-    - { sheet: ACAR_BD.PCK, size: 2, body: 28, mounts: [57] }
-    - { sheet: XCARS11.PCK, size: 2, body: 29, mounts: [32, 33, 34, 35, 36, 37, 38, -1, 39, 40, 41, 42, 43] }
+    - { sheet: ACAR_BD.PCK, size: 2, body: 28, walk: [1058, 1059, 1060, 1061], mounts: [57] }
+    - { sheet: XCARS11.PCK, size: 2, body: 29, walk: [1062, 1063, 1064, 1065], mounts: [32, 33, 34, 35, 36, 37, 38, -1, 39, 40, 41, 42, 43] }
     - { sheet: XCYBS.PCK, size: 2, body: 30, hover: [30, 72, 73, 74], mounts: [-1, 44, 45, -1, -1, -1, -1, -1, -1, -1, -1, -1, 46] }
     - { sheet: XHOVERTANK.PCK, size: 2, body: 31, hover: [31, 75, 76, 77], mounts: [-1, -1, -1, -1, -1, -1, -1, -1, -1, 47, 48, 49, 50] }
     - { sheet: XTANKS.PCK, size: 2, body: 51, hover: [53, 78, 79, 80], mounts: [54] }
     - { sheet: XTANKS_BLACK.PCK, size: 2, body: 52, mounts: [55] }
-    - { sheet: MSDF_TANK.PCK, size: 2, body: 58 }
-    - { sheet: PIR_TANK.PCK, size: 2, body: 59 }
-    - { sheet: PIR_TANK_L.PCK, size: 2, body: 60 }
+    - { sheet: MSDF_TANK.PCK, size: 2, body: 58, walk: [1066, 1067, 1068, 1069] }
+    - { sheet: PIR_TANK.PCK, size: 2, body: 59, walk: [1070, 1071, 1072, 1073] }
+    - { sheet: PIR_TANK_L.PCK, size: 2, body: 60, walk: [1074, 1075, 1076, 1077] }
     - { sheet: RSSTANKS.PCK, size: 2, body: 61, mounts: [62] }
     # Fixed cupolas share the hull frame. Only the Stormcloud below turns separately.
     - { sheet: XTR_6.PCK, size: 2, body: 81 }
@@ -326,7 +345,7 @@ firstPerson:
     - { sheet: DRONE.PCK, armor: STR_ALIEN_DRONE_ARMOR, size: 1, body: 276, hover: [276, 277] }
     - { sheet: XCOM_FLYING_DRONE.PCK, size: 1, body: 278, hover: [278, 279] }
     - { sheet: RAZORDISC.PCK, armor: RAZORDISC_ARMOR, size: 1, body: 280, hover: [280, 281] }
-    - { sheet: PROBE_SPRITESHEET.PCK, unit: STR_PROBE_TERRORIST, size: 1, body: 282 }
+    - { sheet: PROBE_SPRITESHEET.PCK, unit: STR_PROBE_TERRORIST, size: 1, body: 282, walk: [1082, 1083, 1084, 1085] }
     - { sheet: XCOM_BUZZER.PCK, size: 1, body: 426, hover: [426, 427] }
     - { sheet: SEABOT.PCK, size: 1, body: 428, hover: [428, 429] }
     # Tracked and flying vehicles.
@@ -465,6 +484,37 @@ firstPerson:
     - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_TZEENTCH_MOUNTED_LASCANNON_PLAYER, size: 2, body: 423 }
     - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_TZEENTCH_MOUNTED_BOLTER_PLAYER, size: 2, body: 424 }
     - { sheet: CGUARD_MOUNTED_BS.PCK, armor: STR_TZEENTCH_MOUNTED_AUTOCANNON_PLAYER, size: 2, body: 425 }
+    # Specific weapons on otherwise shared Sentinel and Tau drone sheets.
+    - { sheet: SENT.PCK, armor: STR_GUARD_ARMORS_SENTINEL_MULTILASER_UC, size: 2, body: 1086, walk: [1087, 1087, 1088, 1088, 1089, 1089, 1090, 1090] }
+    - { sheet: SENTINELGV.PCK, armor: STR_SENTINELGV_ARMOR_UC, size: 2, body: 1091, walk: [1092, 1092, 1093, 1093, 1094, 1094, 1095, 1095] }
+    - { sheet: TAUDRONEbattlePLAYER.PCK, armor: STR_TAUDRONE_MARKER_ARMOR_GV, size: 1, body: 1096, hover: [1096, 1097] }
+    # Bikes, scarab swarms and the Word Bearers tracked chassis.
+    - { sheet: GSC_JUDGE_BIKE_BS.PCK, armor: STR_GSC_JUDGE_BIKE_ARMOR, size: 2, body: 1098, walk: [1098, 1099, 1100, 1101] }
+    - { sheet: NECRONDR7.PCK, armor: STR_NECRON_SCARAB_ARMOR3, size: 2, body: 1102, hoverOffset: 1, hover: [1102, 1103, 1104, 1105] }
+    - { sheet: NECRONDR8.PCK, armor: STR_NECRON_SCARAB_ARMOR5, size: 2, body: 1106, hoverOffset: 1, hover: [1106, 1107, 1108, 1109] }
+    - { sheet: ORKBIKE.PCK, armor: STR_ORK_BIKE_ARMOR, size: 2, body: 1110, walk: [1110, 1111, 1112, 1113] }
+    - { sheet: ORKBIKE.PCK, armor: STR_PLAYER_ORK_BIKE_ARMOR, size: 2, body: 1110, walk: [1110, 1111, 1112, 1113] }
+    - { sheet: WHITESCARSARMOR_ASSBIKEbattle.PCK, armor: STR_WHITESCARSBIKE_ARMOR_UC, size: 2, body: 1114, walk: [1114, 1115, 1116, 1117] }
+    - { sheet: MKXBIKELV2.PCK, armor: STR_MKX_BIKE_LV2_UC, size: 2, body: 1118, walk: [1118, 1119, 1120, 1121] }
+    - { sheet: MKXBIKELV1.PCK, armor: STR_MKX_BIKE_LV1_UC, size: 2, body: 1122, walk: [1122, 1123, 1124, 1125] }
+    - { sheet: MKXBIKELV3.PCK, armor: STR_MKX_BIKE_LV3_UC, size: 2, body: 1126, walk: [1126, 1127, 1128, 1129] }
+    - { sheet: MKXBIKELV4.PCK, armor: STR_MKX_BIKE_LV4_UC, size: 2, body: 1130, walk: [1130, 1131, 1132, 1133] }
+    - { sheet: BIKE.PCK, armor: BIKE_ARMOR_UC, size: 2, body: 1134, walk: [1134, 1135, 1136, 1137] }
+    - { sheet: BIKEPD.PCK, armor: STR_JUDGE_BIKE_ARMOR_UC, size: 2, body: 1138, walk: [1138, 1139, 1140, 1141] }
+    - { sheet: WORDBEARERobliteratorbattle.PCK, armor: STR_WORDBEARER_OBLITERATOR_ARMORPLAYER, size: 2, body: 1142, walk: [1142, 1143, 1144, 1145] }
+    - { sheet: WORDBEARERLEGIOBIKEbattle.PCK, armor: STR_WORDBEARER_BIKELEGIO_ARMORPLAYER, size: 2, body: 1146, walk: [1146, 1147, 1148, 1149] }
+    - { sheet: UNDIVIDED_ARMOR_LEGIOBIKEbattle.PCK, armor: STR_UNDIVIDEDCHAOSBIKE_LEGIOARMORPLAYER, size: 2, body: 1150, walk: [1150, 1151, 1152, 1153] }
+    - { sheet: KHORNE_ARMOR_LEGIOBIKEbattle.PCK, armor: STR_KHORNECHAOSBIKE_LEGIOARMORPLAYER, size: 2, body: 1154, walk: [1154, 1155, 1156, 1157] }
+    - { sheet: NURGLE_ARMOR_LEGIOBIKEbattle.PCK, armor: STR_NURGLECHAOSBIKE_LEGIOARMORPLAYER, size: 2, body: 1158, walk: [1158, 1159, 1160, 1161] }
+    - { sheet: SLAANESH_ARMOR_LEGIOBIKEbattle.PCK, armor: STR_SLAANESHCHAOSBIKE_LEGIOARMORPLAYER, size: 2, body: 1162, walk: [1162, 1163, 1164, 1165] }
+    - { sheet: TZEENTCH_ARMOR_LEGIOBIKEbattle.PCK, armor: STR_TZEENTCHCHAOSBIKE_LEGIOARMORPLAYER, size: 2, body: 1166, walk: [1166, 1167, 1168, 1169] }
+    - { sheet: KHORNE_ARMOR_GUARDBIKEbattle.PCK, armor: STR_KHORNECHAOSBIKE_GUARDARMORPLAYER, size: 2, body: 1170, walk: [1170, 1171, 1172, 1173] }
+    - { sheet: NURGLE_ARMOR_GUARDBIKEbattle.PCK, armor: STR_NURGLECHAOSBIKE_GUARDARMORPLAYER, size: 2, body: 1174, walk: [1174, 1175, 1176, 1177] }
+    - { sheet: SLAANESH_ARMOR_GUARDBIKEbattle.PCK, armor: STR_SLAANESCHAOSBIKE_GUARDARMORPLAYER, size: 2, body: 1178, walk: [1178, 1179, 1180, 1181] }
+    - { sheet: TZEENTCH_ARMOR_GUARDBIKEbattle.PCK, armor: STR_TZEENTCHCHAOSBIKE_GUARDARMORPLAYER, size: 2, body: 1182, walk: [1182, 1183, 1184, 1185] }
+    - { sheet: UNDIVIDED_ARMOR_GUARDBIKEbattle.PCK, armor: STR_UNDIVIDEDCHAOSBIKE_GUARDARMORPLAYER, size: 2, body: 1186, walk: [1186, 1187, 1188, 1189] }
+    - { sheet: CHAOSCULT_ARMOR_LEGIOBIKEbattle.PCK, armor: STR_CHAOSBIKE_LEGIOARMORPLAYER, size: 2, body: 1190, walk: [1190, 1191, 1192, 1193] }
+    - { sheet: CHAOSCULT_ARMOR_GUARDBIKEbattle.PCK, armor: STR_CHAOSBIKE_GUARDARMORPLAYER, size: 2, body: 1194, walk: [1194, 1195, 1196, 1197] }
   maxViewDistance: 60   # tiles
   combatMusic: [GMDEFEND, GMDEFBAS] # tense tracks while aliens are in sight (UFO, TFTD)
   # The original games' windows are openings in the walls' voxel shapes, so the 3D view sees

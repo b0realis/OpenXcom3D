@@ -218,6 +218,14 @@ public:
 	struct TurretSprite
 	{
 		int size = 0, body = -1;
+		// Some mods use the same chassis with a fixed weapon instead of
+		// a turret. Only an explicit row opts the unmounted variant in.
+		int fixedMount = -1;
+		int mountRow(int type) const
+		{
+			if (type == -1) return fixedMount;
+			return type >= 0 && size_t(type) < mounts.size() ? mounts[type] : -1;
+		}
 		int hoverOffset = 0; // Phase shift per unit ID, for independently spinning rotors.
 		bool recolor = false; // The rider uses the armour's own palette groups.
 		std::vector<int> mounts, hover, walk;
@@ -248,7 +256,7 @@ private:
 	mutable TurretAtlas _turretAtlas;
 	std::map<std::string, std::vector<TurretSprite>> _turretSprites;
 	bool _enabled;
-	bool _twots = false, _infiniteGauss = false, _piratez = false;
+	bool _twots = false, _infiniteGauss = false, _piratez = false, _warhammer = false;
 	int _maxViewDistance;                        // in tiles
 	std::vector<std::pair<std::vector<std::string>, UnitLook>> _unitLooks; // the unit table: each entry's name patterns and what it sets
 	bool _corpsePictures = false;                // does an entry of the unit table give a unit's corpse pictures of its own? (see hasCorpsePictures)
@@ -307,12 +315,23 @@ public:
 	// similarly named items and arbitrary script tags cannot opt a mod in.
 	void setActiveMods(const std::string &master, const std::set<std::string> &ids)
 	{
+		_warhammer = ids.count("40k") && ids.count("OpenXcom3D");
 		_piratez = master == "xcom1" && ids.count("piratez") && ids.count("OpenXcom3D");
 		_twots = master == "xcom2" && ids.count("OpenXcom3D") && ids.count("TWoTS");
 		_infiniteGauss = _twots && ids.count("XcomUtil_Infinite_Gauss");
 	}
 	// #369. This oversized four-part hover frame has no separate floor shadow.
 	bool fitHoverHeight(const std::string &armor) const { return _piratez && armor == "DOOM_ARMOR_7"; }
+	// 40k 039's six Ork bases draw from globe terrain with nine-level
+	// AULTA blocks. Match ROSIGMA's corrected height before allocating tiles.
+	int deploymentHeight(const std::string &mission, int height) const
+	{
+		if (!_warhammer || !_enabled || height != 7) return height;
+		if (mission == "STR_ORKBASE1" || mission == "STR_ORKBASE2" || mission == "STR_ORKBASE3"
+			|| mission == "STR_ORKBASE4" || mission == "STR_ORKBASE5" || mission == "STR_ORKBASE_START")
+			return 9;
+		return height;
+	}
 	bool twots() const { return _twots; }
 	bool twotsInfiniteGauss() const { return _infiniteGauss; }
 
@@ -689,6 +708,7 @@ private:
 				entry.tryRead("recoil", art.recoil);
 				entry.tryRead("collapse", art.collapse);
 				entry.tryRead("mounts", art.mounts);
+				entry.tryRead("fixedMount", art.fixedMount);
 				if (!sheet.empty()) _turretSprites[sheet].push_back(std::move(art));
 			}
 		}
