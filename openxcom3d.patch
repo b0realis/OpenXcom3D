@@ -56317,7 +56317,7 @@ index 1951ba749..ec92d863b 100644
  	_dummy = new MapBlock("dummy");
  
 diff --git a/src/Battlescape/BattlescapeState.cpp b/src/Battlescape/BattlescapeState.cpp
-index 7cd494130..26449d5be 100644
+index 7cd494130..a14ea68fb 100644
 --- a/src/Battlescape/BattlescapeState.cpp
 +++ b/src/Battlescape/BattlescapeState.cpp
 @@ -22,6 +22,8 @@
@@ -56377,9 +56377,25 @@ index 7cd494130..26449d5be 100644
  	if (_paletteResetRequested)
  	{
  		_paletteResetRequested = false;
-@@ -865,13 +880,22 @@ void BattlescapeState::think()
+@@ -844,7 +859,7 @@ void BattlescapeState::init()
+ 		_autosave = 0;
+ 		if (_game->getSavedGame()->isIronman())
+ 		{
+-			_game->pushState(new SaveGameState(OPT_BATTLESCAPE, SAVE_IRONMAN, _palette));
++			_game->pushState(new SaveGameState(OPT_BATTLESCAPE, SAVE_IRONMAN, _palette, currentTurn));
+ 		}
+ 		else if (Options::autosave)
+ 		{
+@@ -864,14 +879,29 @@ void BattlescapeState::think()
+ 	{
  		if (_popups.empty())
  		{
++			// A menu request made while saving must never interrupt a unit action.
++			if (_pauseAfterAutosave && !_battleGame->isBusy() && allowButtons(true))
++			{
++				btnHelpClick(nullptr);
++				return;
++			}
  			State::think();
 +			FirstPerson::beforeBattleThink(_firstPerson); // OpenXcom3D add-on (the Live command feed's drone held: its DYNAMIC off)
  			int ret = _battleGame->think();
@@ -56401,7 +56417,7 @@ index 7cd494130..26449d5be 100644
  			if (popped)
  			{
  				_battleGame->handleNonTargetAction();
-@@ -913,14 +937,30 @@ void BattlescapeState::mapOver(Action *action)
+@@ -913,14 +943,30 @@ void BattlescapeState::mapOver(Action *action)
  			return;
  		}
  
@@ -56435,7 +56451,7 @@ index 7cd494130..26449d5be 100644
  		}
  
  		// Check the threshold
-@@ -941,8 +981,8 @@ void BattlescapeState::mapOver(Action *action)
+@@ -941,8 +987,8 @@ void BattlescapeState::mapOver(Action *action)
  			_map->getCamera()->scrollXY(scrollX, scrollY, true);
  			delta2 = _map->getCamera()->getMapOffset() - delta2;
  
@@ -56446,7 +56462,7 @@ index 7cd494130..26449d5be 100644
  			{
  				_totalMouseMoveX = -(int) (delta2.x * action->getXScale());
  				_totalMouseMoveY = -(int) (delta2.y * action->getYScale());
-@@ -966,8 +1006,8 @@ void BattlescapeState::mapOver(Action *action)
+@@ -966,8 +1012,8 @@ void BattlescapeState::mapOver(Action *action)
  			delta2 = _map->getCamera()->getMapOffset() - delta2;
  			delta = _map->getCamera()->getMapOffset() - delta;
  
@@ -56457,7 +56473,7 @@ index 7cd494130..26449d5be 100644
  			{
  				_totalMouseMoveX = (int) (delta2.x * action->getXScale());
  				_totalMouseMoveY = (int) (delta2.y * action->getYScale());
-@@ -975,8 +1015,11 @@ void BattlescapeState::mapOver(Action *action)
+@@ -975,8 +1021,11 @@ void BattlescapeState::mapOver(Action *action)
  
  			int barWidth = _game->getScreen()->getCursorLeftBlackBand();
  			int barHeight = _game->getScreen()->getCursorTopBlackBand();
@@ -56471,7 +56487,7 @@ index 7cd494130..26449d5be 100644
  			_cursorPosition.x = Clamp(cursorX, barWidth, _game->getScreen()->getWidth() - barWidth - (int)(Round(action->getXScale())));
  			_cursorPosition.y = Clamp(cursorY, barHeight, _game->getScreen()->getHeight() - barHeight - (int)(Round(action->getYScale())));
  
-@@ -1106,6 +1149,7 @@ void BattlescapeState::mapClick(Action *action)
+@@ -1106,6 +1155,7 @@ void BattlescapeState::mapClick(Action *action)
  		}
  		else if (_game->isMiddleClick(action, true))
  		{
@@ -56479,7 +56495,7 @@ index 7cd494130..26449d5be 100644
  			_battleGame->cancelCurrentAction();
  			BattleUnit *bu = _save->selectUnit(pos);
  			if (bu && (bu->getVisible() || _save->getDebugMode()))
-@@ -1140,6 +1184,7 @@ void BattlescapeState::mapIn(Action *)
+@@ -1140,6 +1190,7 @@ void BattlescapeState::mapIn(Action *)
   */
  void BattlescapeState::btnUnitUpClick(Action *)
  {
@@ -56487,7 +56503,7 @@ index 7cd494130..26449d5be 100644
  	if (playableUnitSelected() && _save->getPathfinding()->validateUpDown(_save->getSelectedUnit(), _save->getSelectedUnit()->getPosition(), Pathfinding::DIR_UP))
  	{
  		_battleGame->cancelAllActions();
-@@ -1153,6 +1198,7 @@ void BattlescapeState::btnUnitUpClick(Action *)
+@@ -1153,6 +1204,7 @@ void BattlescapeState::btnUnitUpClick(Action *)
   */
  void BattlescapeState::btnUnitDownClick(Action *)
  {
@@ -56495,7 +56511,7 @@ index 7cd494130..26449d5be 100644
  	if (playableUnitSelected() && _save->getPathfinding()->validateUpDown(_save->getSelectedUnit(), _save->getSelectedUnit()->getPosition(), Pathfinding::DIR_DOWN))
  	{
  		_battleGame->cancelAllActions();
-@@ -1189,6 +1235,7 @@ void BattlescapeState::btnShowMapClick(Action *)
+@@ -1189,6 +1241,7 @@ void BattlescapeState::btnShowMapClick(Action *)
  	//MiniMapState
  	if (allowButtons())
  	{
@@ -56503,7 +56519,7 @@ index 7cd494130..26449d5be 100644
  		int maxShade = _map->reShadeMinimap(7); // 7 = vanilla
  		_game->pushState (new MiniMapState (_map->getCamera(), _save, maxShade));
  	}
-@@ -1446,8 +1493,15 @@ void BattlescapeState::btnHelpClick(Action *)
+@@ -1446,8 +1499,16 @@ void BattlescapeState::btnHelpClick(Action *)
  		return;
  	}
  
@@ -56513,6 +56529,7 @@ index 7cd494130..26449d5be 100644
 +	const bool watching = _firstPerson && _save->getSide() != FACTION_PLAYER;
 +	if (watching || allowButtons(true))
 +	{
++		_pauseAfterAutosave = false;
 +		_resumeHiddenCursor = !_game->getCursor()->getVisible();
 +		if (_resumeHiddenCursor) _game->getCursor()->setVisible(true);
  		_game->pushState(new PauseState(OPT_BATTLESCAPE));
@@ -56520,7 +56537,7 @@ index 7cd494130..26449d5be 100644
  }
  
  /**
-@@ -1545,6 +1599,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
+@@ -1545,6 +1606,11 @@ void BattlescapeState::btnLeftHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -56532,7 +56549,7 @@ index 7cd494130..26449d5be 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -1594,6 +1653,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
+@@ -1594,6 +1660,11 @@ void BattlescapeState::btnRightHandItemClick(Action *action)
  {
  	if (playableUnitSelected())
  	{
@@ -56544,7 +56561,7 @@ index 7cd494130..26449d5be 100644
  		// concession for touch devices:
  		// click on the item to cancel action, and don't pop up a menu to select a new one
  		// TODO: wrap this in an IFDEF ?
-@@ -2111,6 +2175,7 @@ void BattlescapeState::drawHandsItems()
+@@ -2111,6 +2182,7 @@ void BattlescapeState::drawHandsItems()
  	}
  	drawItem(leftHandItem, _btnLeftHandItem, _numAmmoLeft, _numMedikitLeft, _numTwoHandedIndicatorLeft, left, left2);
  	drawItem(rightHandItem, _btnRightHandItem, _numAmmoRight, _numMedikitRight, _numTwoHandedIndicatorRight, right, right2);
@@ -56552,7 +56569,7 @@ index 7cd494130..26449d5be 100644
  }
  
  /**
-@@ -2282,7 +2347,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
+@@ -2282,7 +2354,13 @@ void BattlescapeState::updateSoldierInfo(bool checkFOV)
  	{
  		_barMana->setMax(battleUnit->getBaseStats()->mana);
  		_barMana->setValue(battleUnit->getMana());
@@ -56566,7 +56583,7 @@ index 7cd494130..26449d5be 100644
  
  	toggleKneelButton(battleUnit);
  
-@@ -2547,6 +2618,25 @@ void BattlescapeState::animate()
+@@ -2547,6 +2625,25 @@ void BattlescapeState::animate()
  	}
  }
  
@@ -56592,7 +56609,7 @@ index 7cd494130..26449d5be 100644
  /**
   * Handles the battle game state.
   */
-@@ -2698,13 +2788,20 @@ inline void BattlescapeState::handle(Action *action)
+@@ -2698,13 +2795,20 @@ inline void BattlescapeState::handle(Action *action)
  {
  	if (!_firstInit)
  	{
@@ -56614,7 +56631,7 @@ index 7cd494130..26449d5be 100644
  			}
  
  			if (Options::oxceThumbButtons && action->getDetails()->type == SDL_MOUSEBUTTONDOWN)
-@@ -3510,6 +3607,8 @@ void BattlescapeState::popup(State *state)
+@@ -3510,6 +3614,8 @@ void BattlescapeState::popup(State *state)
   */
  void BattlescapeState::finishBattle(bool abort, int inExitArea)
  {
@@ -56623,7 +56640,7 @@ index 7cd494130..26449d5be 100644
  	bool isPreview = _save->isPreview();
  
  	while (!_game->isState(this))
-@@ -4078,6 +4177,7 @@ void BattlescapeState::resize(int &dX, int &dY)
+@@ -4078,6 +4184,7 @@ void BattlescapeState::resize(int &dX, int &dY)
  	{
  		pos += dX;
  	}
@@ -56632,7 +56649,7 @@ index 7cd494130..26449d5be 100644
  }
  
 diff --git a/src/Battlescape/BattlescapeState.h b/src/Battlescape/BattlescapeState.h
-index 746f3a4a5..08c9eb6f2 100644
+index 746f3a4a5..511abf220 100644
 --- a/src/Battlescape/BattlescapeState.h
 +++ b/src/Battlescape/BattlescapeState.h
 @@ -28,6 +28,7 @@ namespace OpenXcom
@@ -56660,7 +56677,15 @@ index 746f3a4a5..08c9eb6f2 100644
  	int _xBeforeMouseScrolling, _yBeforeMouseScrolling;
  	Position _mapOffsetBeforeMouseScrolling;
  	Uint32 _mouseScrollingStartTime;
-@@ -125,6 +129,10 @@ public:
+@@ -96,6 +100,7 @@ private:
+ 	Position _cursorPosition;
+ 	Uint8 _barHealthColor;
+ 	int _autosave;
++	bool _pauseAfterAutosave = false;
+ 	int _numberOfDirectlyVisibleUnits, _numberOfEnemiesTotal, _numberOfEnemiesTotalPlusWounded;
+ 	Uint8 _indicatorTextColor, _indicatorGreen, _indicatorBlue, _indicatorPurple;
+ 	/// Popups a context sensitive list of actions the user can choose from.
+@@ -125,6 +130,10 @@ public:
  	void init() override;
  	/// Runs the timers and handles popups.
  	void think() override;
@@ -56671,6 +56696,15 @@ index 746f3a4a5..08c9eb6f2 100644
  	/// Handler for moving mouse over the map.
  	void mapOver(Action *action);
  	/// Handler for pressing the map.
+@@ -162,6 +171,8 @@ public:
+ 	void btnShowLayersClickOrig(Action *action);
+ 	/// Handler for clicking the Ufopaedia button.
+ 	void btnUfopaediaClick(Action *action);
++	/// Service the menu key once turn setup and any panic actions finish.
++	void pauseAfterAutosave() { _pauseAfterAutosave = true; }
+ 	/// Handler for clicking the Help button.
+ 	void btnHelpClick(Action *action);
+ 	/// Handler for clicking the End Turn button.
 diff --git a/src/Battlescape/Camera.cpp b/src/Battlescape/Camera.cpp
 index 5a59f27fa..e643d6dee 100644
 --- a/src/Battlescape/Camera.cpp
@@ -59419,6 +59453,27 @@ index 33f25689f..5bc5fefd4 100644
  
  					if (data && data->getMiniMapIndex())
  					{
+diff --git a/src/Battlescape/NextTurnState.cpp b/src/Battlescape/NextTurnState.cpp
+index d12de83f4..b14bf270b 100644
+--- a/src/Battlescape/NextTurnState.cpp
++++ b/src/Battlescape/NextTurnState.cpp
+@@ -17,6 +17,7 @@
+  * along with OpenXcom.  If not, see <http://www.gnu.org/licenses/>.
+  */
+ #include "NextTurnState.h"
++#include <algorithm>
+ #include "../Engine/Game.h"
+ #include "../Engine/Options.h"
+ #include "../Engine/Timer.h"
+@@ -562,7 +563,7 @@ void NextTurnState::close()
+ 		}
+ 
+ 		// Autosave every set amount of turns
+-		if ((_currentTurn == 1 || _currentTurn % Options::autosaveFrequency == 0) && _battleGame->getSide() == FACTION_PLAYER)
++		if ((_currentTurn == 1 || _currentTurn % std::max(1, Options::autosaveFrequency) == 0) && _battleGame->getSide() == FACTION_PLAYER)
+ 		{
+ 			_state->autosave(_currentTurn);
+ 		}
 diff --git a/src/Battlescape/Pathfinding.cpp b/src/Battlescape/Pathfinding.cpp
 index d8c617e83..e02cb3000 100644
 --- a/src/Battlescape/Pathfinding.cpp
@@ -60059,7 +60114,7 @@ index a263ca287..6a06e0148 100644
  	void skipTrajectory();
  	/// Gets the Position of origin for the projectile.
 diff --git a/src/Battlescape/ProjectileFlyBState.cpp b/src/Battlescape/ProjectileFlyBState.cpp
-index 529b7f282..c7424698c 100644
+index 529b7f282..829b8cbeb 100644
 --- a/src/Battlescape/ProjectileFlyBState.cpp
 +++ b/src/Battlescape/ProjectileFlyBState.cpp
 @@ -18,6 +18,7 @@
@@ -60902,12 +60957,12 @@ index 529b7f282..c7424698c 100644
 +	_unit->nerfXP();
 +	FirstPerson::shotFinished(_parent->getSave()); // Include the last, synchronously resolved carrier hit.
 +	_groupHits.clear(); // (the explosion state plays them out with the rest of the map's)
-+	// What still flies flies on, handed to the map (taken from where it was kept).
++	// Misses fly on as visual effects. A skipped shot releases them with the other rounds below.
 +	Projectile *round = _parent->getMap()->getProjectile();
 +	std::vector<Projectile*> strays;
 +	for (GroupRound &groupRound : _group)
 +	{
-+		if (groupRound.landed || !groupRound.projectile)
++		if (_skipGroup || groupRound.landed || !groupRound.projectile)
 +		{
 +			continue;
 +		}
@@ -61038,13 +61093,20 @@ index 529b7f282..c7424698c 100644
  			{
  				_parent->getMap()->getCamera()->setMapOffset(_action.cameraPosition);
  				_parent->getMap()->invalidate();
-@@ -651,16 +1465,39 @@ void ProjectileFlyBState::think()
+@@ -651,16 +1465,46 @@ void ProjectileFlyBState::think()
  			_parent->popState();
  		}
  	}
 +	else if (!_group.empty())
 +	{
-+		flyGroup(noMoreShotsToShoot()); // (each pellet on its own)
++		// Even when skipping, advance all rounds together. Jumping straight to their
++		// endpoints changes impact order and rolls vapor for misses past the last hit.
++		do
++		{
++			flyGroup(noMoreShotsToShoot());
++		}
++		while (_skipGroup && !_group.empty());
++		_skipGroup = false;
 +	}
  	else
  	{
@@ -61079,7 +61141,7 @@ index 529b7f282..c7424698c 100644
  			// impact !
  			if (_action.type == BA_THROW)
  			{
-@@ -704,6 +1541,7 @@ void ProjectileFlyBState::think()
+@@ -704,6 +1548,7 @@ void ProjectileFlyBState::think()
  				_action.waypoints.pop_front();
  				_action.target = _action.waypoints.front();
  				// launch the next projectile in the waypoint cascade
@@ -61087,7 +61149,7 @@ index 529b7f282..c7424698c 100644
  				ProjectileFlyBState *nextWaypoint = new ProjectileFlyBState(_parent, _action, _origin, _range + _parent->getMap()->getProjectile()->getDistance());
  				nextWaypoint->setOriginVoxel(_parent->getMap()->getProjectile()->getPosition(-1));
  				if (_origin == _action.target)
-@@ -742,6 +1580,7 @@ void ProjectileFlyBState::think()
+@@ -742,6 +1587,7 @@ void ProjectileFlyBState::think()
  						noMoreShotsToShoot(),
  						shotgun ? 0 : _range + _parent->getMap()->getProjectile()->getDistance()
  					));
@@ -61095,7 +61157,7 @@ index 529b7f282..c7424698c 100644
  
  					if (_projectileImpact == V_UNIT)
  					{
-@@ -754,83 +1593,72 @@ void ProjectileFlyBState::think()
+@@ -754,83 +1600,72 @@ void ProjectileFlyBState::think()
  					// special shotgun behaviour: trace extra projectile paths, and add bullet hits at their termination points.
  					if (shotgun)
  					{
@@ -61129,19 +61191,19 @@ index 529b7f282..c7424698c 100644
 -							// let it trace to the point where it hits
 -							int secondaryImpact = V_EMPTY;
 -							if (behaviorType == 1)
-+							for (const auto &pellet : _pellets)
- 							{
+-							{
 -								// pellet spread based on spread and choke values
 -								secondaryImpact = proj->calculateTrajectory(std::max(0.0, (1.0 - spread / 100.0) * choke / 100.0));
 -
-+								pelletLands(pellet.first, pellet.second, attack, offset);
- 							}
+-							}
 -							else
--							{
++							for (const auto &pellet : _pellets)
+ 							{
 -								// pellet spread based on spread and firing accuracy with diminishing formula
 -								// identical with vanilla formula when spread = 100 (default)
 -								secondaryImpact = proj->calculateTrajectory(std::max(0.0, (BattleUnit::getFiringAccuracy(attack, _parent->getMod()) / 100.0) - i * 5.0 * spread / 100.0));
--							}
++								pelletLands(pellet.first, pellet.second, attack, offset);
+ 							}
 -
 -							if (secondaryImpact != V_EMPTY)
 +							dropPellets(_pellets);
@@ -61164,15 +61226,15 @@ index 529b7f282..c7424698c 100644
 +								if (behaviorType == 1)
  								{
 -									if (secondaryImpact == V_UNIT)
-+									// use impact location to determine spread (instead of originally targeted voxel), as long as it's not the same as the origin
-+									if (firstPelletImpact != _parent->getSave()->getTileEngine()->getOriginVoxel(_action, _parent->getSave()->getTile(_origin)))
- 									{
+-									{
 -										projectileHitUnit(proj->getPosition(offset));
 -									}
 -									Explosion *explosion = new Explosion(proj->getPosition(offset), _ammo->getRules()->getHitAnimation(), 0, false, false, _ammo->getRules()->getHitAnimationFrames());
 -									int power = 0;
 -									if (_action.weapon->getRules()->getIgnoreAmmoPower())
--									{
++									// use impact location to determine spread (instead of originally targeted voxel), as long as it's not the same as the origin
++									if (firstPelletImpact != _parent->getSave()->getTileEngine()->getOriginVoxel(_action, _parent->getSave()->getTile(_origin)))
+ 									{
 -										power = _action.weapon->getRules()->getPowerBonus(attack) - _action.weapon->getRules()->getPowerRangeReduction(proj->getDistance());
 +										_targetVoxel = firstPelletImpact;
  									}
@@ -61195,7 +61257,7 @@ index 529b7f282..c7424698c 100644
 +								if (_action.freeAim)
 +								{
 +									proj->spreadAsPellet(); // (OpenXcom3D: an FPS-style shot's pellets spread round its line as the game's do)
- 								}
++								}
 +
 +								// let it trace to the point where it hits
 +								int secondaryImpact = V_EMPTY;
@@ -61215,7 +61277,7 @@ index 529b7f282..c7424698c 100644
 +								if (secondaryImpact != V_EMPTY)
 +								{
 +									pelletLands(proj, secondaryImpact, attack, offset);
-+								}
+ 								}
 +								++i;
 +								delete proj;
  							}
@@ -61231,7 +61293,7 @@ index 529b7f282..c7424698c 100644
  					}
  
  					// nerf unit's XP values (gained via extra shotgun bullets)
-@@ -842,6 +1670,10 @@ void ProjectileFlyBState::think()
+@@ -842,6 +1677,10 @@ void ProjectileFlyBState::think()
  				}
  			}
  
@@ -61242,21 +61304,34 @@ index 529b7f282..c7424698c 100644
  			delete _parent->getMap()->getProjectile();
  			_parent->getMap()->setProjectile(0);
  		}
-@@ -857,8 +1689,11 @@ void ProjectileFlyBState::cancel()
- 	if (_parent->getMap()->getProjectile())
+@@ -854,11 +1693,21 @@ void ProjectileFlyBState::think()
+  */
+ void ProjectileFlyBState::cancel()
+ {
+-	if (_parent->getMap()->getProjectile())
++	if (Projectile *projectile = _parent->getMap()->getProjectile())
  	{
- 		_parent->getMap()->getProjectile()->skipTrajectory();
-+		if (_partner) _partner->skipTrajectory();
-+		for (const auto &pellet : _pellets) pellet.first->skipTrajectory();
-+		for (const auto &pellet : _partnerPellets) pellet.first->skipTrajectory();
- 		Position p = _parent->getMap()->getProjectile()->getPosition().toTile();
+-		_parent->getMap()->getProjectile()->skipTrajectory();
+-		Position p = _parent->getMap()->getProjectile()->getPosition().toTile();
 -		if (!_parent->getMap()->getCamera()->isOnScreen(p, false, 0, false))
++		if (!_group.empty())
++		{
++			_skipGroup = true;
++		}
++		else
++		{
++			projectile->skipTrajectory();
++			if (_partner) _partner->skipTrajectory();
++			for (const auto &pellet : _pellets) pellet.first->skipTrajectory();
++			for (const auto &pellet : _partnerPellets) pellet.first->skipTrajectory();
++		}
++		const Position p = projectile->getEndPosition().toTile();
 +		if (!_parent->getMap()->projectileCamera().steady() && !_parent->getMap()->getCamera()->isOnScreen(p, false, 0, false))
  			_parent->getMap()->getCamera()->centerOnPosition(p);
  	}
  	if (_parent->areAllEnemiesNeutralized())
 diff --git a/src/Battlescape/ProjectileFlyBState.h b/src/Battlescape/ProjectileFlyBState.h
-index 067c7b3ba..ecf4a1181 100644
+index 067c7b3ba..6a7ba7cb8 100644
 --- a/src/Battlescape/ProjectileFlyBState.h
 +++ b/src/Battlescape/ProjectileFlyBState.h
 @@ -27,6 +27,8 @@ namespace OpenXcom
@@ -61268,7 +61343,7 @@ index 067c7b3ba..ecf4a1181 100644
  class Tile;
  
  /**
-@@ -42,7 +44,68 @@ private:
+@@ -42,7 +44,69 @@ private:
  	int _range;
  	/// Tries to create a projectile sprite.
  	bool createNewProjectile();
@@ -61307,6 +61382,7 @@ index 067c7b3ba..ecf4a1181 100644
 +	// traced as each round is fired, flying beside it, and hitting as it lands; with their impacts
 +	std::vector<std::pair<Projectile*, int>> _pellets, _partnerPellets; // (the other gun's, a shotgun in the other hand)
 +	bool _pelletsFly = false, _partnerPelletsFly = false;
++	bool _skipGroup = false; // Fast-forward only the current shot, even in a burst.
 +	void createPellets();
 +	void tracePellets(const BattleAction &action, BattleItem *ammo, const Position &target, const Projectile &round, std::vector<std::pair<Projectile*, int>> &into);
 +	Explosion *pelletLands(Projectile *proj, int impact, const BattleActionAttack &attack, int offset);
@@ -63422,18 +63498,19 @@ index 839f80345..19f1d11ca 100644
  # Pack libraries into bundle and link executable appropriately
  if ( APPLE AND CREATE_BUNDLE )
 diff --git a/src/Engine/CrossPlatform.cpp b/src/Engine/CrossPlatform.cpp
-index bea3b31f0..2d70291c5 100644
+index bea3b31f0..91f523db5 100644
 --- a/src/Engine/CrossPlatform.cpp
 +++ b/src/Engine/CrossPlatform.cpp
-@@ -20,6 +20,7 @@
+@@ -20,6 +20,8 @@
  #define _CRT_SECURE_NO_WARNINGS
  #endif
  #include "CrossPlatform.h"
++#include <cstdio>
 +#include "../FirstPerson/SessionLog.h"
  #include <exception>
  #include <algorithm>
  #include <sstream>
-@@ -260,6 +261,9 @@ std::vector<std::string> findDataFolders()
+@@ -260,6 +262,9 @@ std::vector<std::string> findDataFolders()
  		path.push_back('/');
  		Log(LOG_DEBUG) << "findDataFolders(): GetModuleFileNameW/PathRemoveFileSpecW: " << path;
  		if (seen.end() == seen.find(path)) { seen.insert(path); list.push_back(path); }
@@ -63443,7 +63520,7 @@ index bea3b31f0..2d70291c5 100644
  	}
  
  	// Get working directory
-@@ -282,7 +286,7 @@ std::vector<std::string> findDataFolders()
+@@ -282,7 +287,7 @@ std::vector<std::string> findDataFolders()
  
  	// Get user-specific data folders
  	char const *const xdg_data_home = getenv("XDG_DATA_HOME");
@@ -63452,7 +63529,7 @@ index bea3b31f0..2d70291c5 100644
   	{
  		snprintf(path, MAXPATHLEN, "%s/openxcom/", xdg_data_home);
   	}
-@@ -308,8 +312,11 @@ std::vector<std::string> findDataFolders()
+@@ -308,8 +313,11 @@ std::vector<std::string> findDataFolders()
  		char *dir = strtok(xdg_data_dirs_copy, ":");
  		while (dir != 0)
  		{
@@ -63466,7 +63543,7 @@ index bea3b31f0..2d70291c5 100644
  			dir = strtok(0, ":");
  		}
  	}
-@@ -338,8 +345,10 @@ std::vector<std::string> findDataFolders()
+@@ -338,8 +346,10 @@ std::vector<std::string> findDataFolders()
  			const size_t dir_pos = exe_path.find_last_of("/");
  			if (dir_pos != std::string::npos) {
  				std::string dir = exe_path.substr(0, dir_pos);
@@ -63477,7 +63554,7 @@ index bea3b31f0..2d70291c5 100644
  			}
  		}
  	}
-@@ -351,6 +360,16 @@ std::vector<std::string> findDataFolders()
+@@ -351,6 +361,16 @@ std::vector<std::string> findDataFolders()
  	return list;
  }
  
@@ -63494,7 +63571,7 @@ index bea3b31f0..2d70291c5 100644
  /**
   * Builds a list of predefined paths for the User folder
   * according to the running system.
-@@ -368,7 +387,7 @@ std::vector<std::string> findUserFolders()
+@@ -368,7 +388,7 @@ std::vector<std::string> findUserFolders()
  #ifdef _WIN32
  	std::unordered_set<std::string> seen;
  	wchar_t pathW[MAX_PATH+1];
@@ -63503,7 +63580,7 @@ index bea3b31f0..2d70291c5 100644
  	const std::wstring usconst = pathToWindows("user/");
  
  	// Get Documents folder
-@@ -408,27 +427,32 @@ std::vector<std::string> findUserFolders()
+@@ -408,27 +428,32 @@ std::vector<std::string> findUserFolders()
  	char const *home = getHome();
  	char path[MAXPATHLEN];
  
@@ -63542,7 +63619,7 @@ index bea3b31f0..2d70291c5 100644
  #endif
  
  	return list;
-@@ -454,20 +478,57 @@ std::string findConfigFolder()
+@@ -454,20 +479,57 @@ std::string findConfigFolder()
  #else
  	char const *home = getHome();
  	char path[MAXPATHLEN];
@@ -63604,7 +63681,39 @@ index bea3b31f0..2d70291c5 100644
  std::string searchDataFile(const std::string &filename)
  {
  	// Correct folder separator
-@@ -1610,7 +1671,7 @@ const std::string& getLogFileName() { return logFileName; }
+@@ -992,6 +1054,17 @@ std::pair<std::string, std::string> timeToString(time_t time)
+ 	return std::make_pair(localDate, localTime);
+ }
+ 
++bool replaceFile(const std::string &src, const std::string &dest)
++{
++#ifdef _WIN32
++	// moveFile already uses MoveFileExW with MOVEFILE_REPLACE_EXISTING.
++	return moveFile(src, dest);
++#else
++	// Both names are in the save directory. A failed rename leaves the old save intact.
++	return std::rename(src.c_str(), dest.c_str()) == 0;
++#endif
++}
++
+ /**
+  * Moves a file from one path to another,
+  * replacing any existing file.
+@@ -1064,7 +1137,12 @@ bool writeFile(const std::string& filename, const std::string& data) {
+ 		SDL_RWclose(rwops);
+ 		return false;
+ 	}
+-	SDL_RWclose(rwops);
++	// Buffered writes can still fail while closing the staged save.
++	if (SDL_RWclose(rwops) != 0)
++	{
++		Log(LOG_ERROR) << "Failed to close " << filename << ": " << SDL_GetError();
++		return false;
++	}
+ 	return true;
+ }
+ 
+@@ -1610,7 +1688,7 @@ const std::string& getLogFileName() { return logFileName; }
   * and turns on writing them to the actual log (and flushes the buffer).
   */
  void setLogFileName(const std::string& name) {
@@ -63614,7 +63723,7 @@ index bea3b31f0..2d70291c5 100644
  	Log(LOG_DEBUG) << "setLogFileName("<<name<<") was '"<<logFileName<<"'; "<<sz<<" in buffer";
  	logFileName = name;
 diff --git a/src/Engine/CrossPlatform.h b/src/Engine/CrossPlatform.h
-index 101d6c2c9..b616d4883 100644
+index 101d6c2c9..222c90143 100644
 --- a/src/Engine/CrossPlatform.h
 +++ b/src/Engine/CrossPlatform.h
 @@ -190,6 +190,10 @@ namespace CrossPlatform
@@ -63628,6 +63737,15 @@ index 101d6c2c9..b616d4883 100644
  	/// Searches the data folders and returns the full path for a data file
  	/// when given a relative path, like "units/zombie.pck".  returns the passed-in
  	/// filename if the file is not found
+@@ -232,6 +236,8 @@ namespace CrossPlatform
+ 	time_t getDateModified(const std::string &path);
+ 	/// Converts a timestamp to a string.
+ 	std::pair<std::string, std::string> timeToString(time_t time);
++	/// Publish a completed file within one directory without copying over the old file.
++	bool replaceFile(const std::string &src, const std::string &dest);
+ 	/// Move/rename a file between paths.
+ 	bool moveFile(const std::string &src, const std::string &dest);
+ 	/// Copy a file between paths.
 diff --git a/src/Engine/FileMap.cpp b/src/Engine/FileMap.cpp
 index a74270b18..40e4965be 100644
 --- a/src/Engine/FileMap.cpp
@@ -63753,7 +63871,7 @@ index ada434120..23cee97c4 100644
  	Uint8 *_fileBuf;
  	Uint32 _fileSize;
 diff --git a/src/Engine/Game.cpp b/src/Engine/Game.cpp
-index f3533971d..efaf257ce 100644
+index f3533971d..55d20a428 100644
 --- a/src/Engine/Game.cpp
 +++ b/src/Engine/Game.cpp
 @@ -17,6 +17,12 @@
@@ -63802,7 +63920,23 @@ index f3533971d..efaf257ce 100644
  {
  	Options::reload = false;
  	Options::mute = false;
-@@ -111,6 +134,7 @@ Game::Game(const std::string &title) : _screen(0), _cursor(0), _lang(0), _save(0
+@@ -106,14 +129,29 @@ Game::Game(const std::string &title) : _screen(0), _cursor(0), _lang(0), _save(0
+ 	_timeOfLastFrame = 0;
+ }
+ 
++// A state can pop itself while handling input. Destroy it outside dispatch.
++static void deletePoppedStates(std::list<State*> &pending)
++{
++	while (!pending.empty())
++	{
++		State *state = pending.back();
++		pending.pop_back();
++		delete state;
++	}
++}
++
+ /**
+  * Deletes the display screen, cursor, states and shuts down all the SDL subsystems.
   */
  Game::~Game()
  {
@@ -63810,31 +63944,100 @@ index f3533971d..efaf257ce 100644
  	Sound::stop();
  	Music::stop();
  
-@@ -151,6 +175,7 @@ void Game::run()
++	// Quit can skip the next frame. Join any popped map's worker while
++	// the battlescape and its shared sprite caches are still alive.
++	deletePoppedStates(_deleted);
+ 	for (auto* state : _states)
+ 	{
+ 		delete state;
+@@ -133,6 +171,22 @@ Game::~Game()
+ 	SDL_Quit();
+ }
+ 
++bool Game::discardQueuedInput(SDLKey remember)
++{
++	// A save can outlast a focus change, resize or quit request. Filter in
++	// place so the event loop still sees those notifications in order.
++	SDL_PumpEvents();
++	SDL_Event stale[16];
++	bool pressed = false;
++	int count;
++	while ((count = SDL_PeepEvents(stale, 16, SDL_GETEVENT, SDL_KEYEVENTMASK | SDL_MOUSEEVENTMASK)) > 0)
++	{
++		for (int i = 0; i < count && remember != SDLK_UNKNOWN && !pressed; ++i)
++			pressed = stale[i].type == SDL_KEYDOWN && stale[i].key.keysym.sym == remember;
++	}
++	return pressed;
++}
++
+ /**
+  * The state machine takes care of passing all the events from SDL to the
+  * active state, running any code within and blitting all the states and
+@@ -151,12 +205,8 @@ void Game::run()
  
  	while (!_quit)
  	{
+-		// Clean up states
+-		while (!_deleted.empty())
+-		{
+-			delete _deleted.back();
+-			_deleted.pop_back();
+-		}
 +		Uint32 frameDrawnIn = 0; // OpenXcom3D: how long this pass's frame took to draw (see the rest below)
- 		// Clean up states
- 		while (!_deleted.empty())
- 		{
-@@ -181,6 +206,7 @@ void Game::run()
++		deletePoppedStates(_deleted);
+ 
+ 		// Initialize active state
+ 		if (!_init)
+@@ -181,6 +231,7 @@ void Game::run()
  		// Process events
  		while (SDL_PollEvent(&_event))
  		{
-+			FirstPerson::controllerPhysicalEvent(_event);
++			FirstPerson::controllerPhysicalEvent(_event, _states.back());
  			if (CrossPlatform::isQuitShortcut(_event))
  				_event.type = SDL_QUIT;
  			switch (_event.type)
-@@ -192,6 +218,7 @@ void Game::run()
+@@ -192,11 +243,16 @@ void Game::run()
  					// An event other than SDL_APPMOUSEFOCUS change happened.
  					if (reinterpret_cast<SDL_ActiveEvent*>(&_event)->state & ~SDL_APPMOUSEFOCUS)
  					{
 +						_fpsCounter->resetSample(); // Don't report lost focus as a rendering hitch.
++						// Never carry throttled mouse-look deltas across a focus change.
++						lastMouseMoveEvent = 0;
++						xrel = yrel = 0;
++						const int pauseMode = std::clamp(Options::pauseMode, 0, 3);
  						Uint8 currentState = SDL_GetAppState();
  						// Game is minimized
  						if (!(currentState & SDL_APPACTIVE))
-@@ -330,9 +357,12 @@ void Game::run()
+ 						{
+-							runningState = stateRun[Options::pauseMode];
++							runningState = stateRun[pauseMode];
+ 							if (Options::backgroundMute)
+ 							{
+ 								setVolume(0, 0, 0);
+@@ -205,7 +261,7 @@ void Game::run()
+ 						// Game is not minimized but has no keyboard focus.
+ 						else if (!(currentState & SDL_APPINPUTFOCUS))
+ 						{
+-							runningState = kbFocusRun[Options::pauseMode];
++							runningState = kbFocusRun[pauseMode];
+ 							if (Options::backgroundMute)
+ 							{
+ 								setVolume(0, 0, 0);
+@@ -319,7 +375,7 @@ void Game::run()
+ 					_states.back()->handle(&action);
+ 					break;
+ 			}
+-			if (!_init)
++			if (_quit || !_init)
+ 			{
+ 				// States stack was changed, break the loop so new state
+ 				// can be initialized before processing new events
+@@ -327,18 +383,24 @@ void Game::run()
+ 			}
+ 		}
+ 
++		if (_quit) break;
++
  		// Process rendering
  		if (runningState != PAUSED)
  		{
@@ -63848,7 +64051,17 @@ index f3533971d..efaf257ce 100644
  			if (Options::FPS > 0 && !(Options::useOpenGL && Options::vSyncForOpenGL))
  			{
  				// Update our FPS delay time based on the time of the last draw.
-@@ -349,7 +379,7 @@ void Game::run()
+-				int fps = SDL_GetAppState() & SDL_APPINPUTFOCUS ? Options::FPS : Options::FPSInactive;
+-
+-				_timeUntilNextFrame = (1000.0f / fps) - (SDL_GetTicks() - _timeOfLastFrame);
++				const int fps = SDL_GetAppState() & SDL_APPINPUTFOCUS ? Options::FPS : Options::FPSInactive;
++				const Uint32 interval = fps > 0 ? 1000u / fps : 0;
++				const Uint32 elapsed = SDL_GetTicks() - _timeOfLastFrame;
++				_timeUntilNextFrame = elapsed < interval ? int(interval - elapsed) : 0;
+ 			}
+ 			else
+ 			{
+@@ -349,7 +411,7 @@ void Game::run()
  			{
  				// make a note of when this frame update occurred.
  				_timeOfLastFrame = SDL_GetTicks();
@@ -63857,7 +64070,7 @@ index f3533971d..efaf257ce 100644
  				_screen->clear();
  				std::list<State*>::iterator i = _states.end();
  				do
-@@ -365,6 +395,7 @@ void Game::run()
+@@ -365,6 +427,7 @@ void Game::run()
  				_fpsCounter->blit(_screen->getSurface());
  				_cursor->blit(_screen->getSurface());
  				_screen->flip();
@@ -63865,7 +64078,7 @@ index f3533971d..efaf257ce 100644
  			}
  		}
  
-@@ -372,7 +403,9 @@ void Game::run()
+@@ -372,7 +435,9 @@ void Game::run()
  		switch (runningState)
  		{
  			case RUNNING:
@@ -63876,7 +64089,7 @@ index f3533971d..efaf257ce 100644
  				break;
  			case SLOWED: case PAUSED:
  				SDL_Delay(100); break; //More slowing down.
-@@ -382,9 +415,76 @@ void Game::run()
+@@ -382,9 +447,76 @@ void Game::run()
  	Options::save();
  }
  
@@ -63953,7 +64166,7 @@ index f3533971d..efaf257ce 100644
  void Game::quit()
  {
  	// Hard-learned lesson: there's a billion+ situations, where this causes a corrupted save and subsequent crashes. It's not worth it!
-@@ -468,6 +568,7 @@ void Game::setState(State *state)
+@@ -468,6 +600,7 @@ void Game::setState(State *state)
   */
  void Game::pushState(State *state)
  {
@@ -63961,7 +64174,7 @@ index f3533971d..efaf257ce 100644
  	_states.push_back(state);
  	_init = false;
  }
-@@ -480,6 +581,7 @@ void Game::pushState(State *state)
+@@ -480,6 +613,7 @@ void Game::pushState(State *state)
   */
  void Game::popState()
  {
@@ -63970,10 +64183,10 @@ index f3533971d..efaf257ce 100644
  	_states.pop_back();
  	_init = false;
 diff --git a/src/Engine/Game.h b/src/Engine/Game.h
-index 9900ba326..81c939ca6 100644
+index 9900ba326..65fd6a99f 100644
 --- a/src/Engine/Game.h
 +++ b/src/Engine/Game.h
-@@ -58,15 +58,25 @@ private:
+@@ -58,15 +58,27 @@ private:
  	int _timeUntilNextFrame;
  	bool _ctrl, _alt, _shift, _rmb, _mmb;
  	int _scrollStep;
@@ -63994,6 +64207,8 @@ index 9900ba326..81c939ca6 100644
  	~Game();
  	/// Starts the game's state machine.
  	void run();
++	/// Drop stale input, retaining system events. Did the specified key go down?
++	static bool discardQueuedInput(SDLKey remember = SDLK_UNKNOWN);
 +	/// Dispatches one mapped controller event through the normal screen/cursor handlers.
 +	void dispatchControllerEvent(SDL_Event &event);
  	/// Quits the game.
@@ -69888,7 +70103,7 @@ index 000000000..63e4a49a3
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonApi.h b/src/FirstPerson/FirstPersonApi.h
 new file mode 100644
-index 000000000..6361d8079
+index 000000000..28e89dde3
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonApi.h
 @@ -0,0 +1,837 @@
@@ -70045,7 +70260,7 @@ index 000000000..6361d8079
 +
 +// ---- Native controller support throughout the game ----
 +void controllerFrame(Game *game, State *state);
-+void controllerPhysicalEvent(const SDL_Event &event);
++void controllerPhysicalEvent(const SDL_Event &event, State *state);
 +void closeControllers();
 +
 +// ---- A 3D view at the display's own size (FirstPersonPresent.cpp; hooks in Screen::flip and Zoom::flipWithZoom) ----
@@ -70578,7 +70793,7 @@ index 000000000..6361d8079
 +#else
 +
 +inline void controllerFrame(Game*, State*) {}
-+inline void controllerPhysicalEvent(const SDL_Event&) {}
++inline void controllerPhysicalEvent(const SDL_Event&, State*) {}
 +inline void closeControllers() {}
 +
 +// Stock OXCE: the add-on is left out, and every hook does nothing.
@@ -71360,10 +71575,10 @@ index 000000000..f57f8e5ec
 +}
 diff --git a/src/FirstPerson/FirstPersonController.cpp b/src/FirstPerson/FirstPersonController.cpp
 new file mode 100644
-index 000000000..14c802692
+index 000000000..7f0bbe80f
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonController.cpp
-@@ -0,0 +1,479 @@
+@@ -0,0 +1,485 @@
 +#include <SDL.h>
 +#if !SDL_VERSION_ATLEAST(2, 0, 0)
 +// GPL-3.0-or-later. SDL2 GameController input, also in the SDL 1.2 engine.
@@ -71712,7 +71927,7 @@ index 000000000..14c802692
 +    owner = nullptr; armed = usingPad = false; previous = PadSample{}; lastTick = 0;
 +}
 +
-+void controllerPhysicalEvent(const SDL_Event &event)
++void controllerPhysicalEvent(const SDL_Event &event, State *state)
 +{
 +    if (event.type == SDL_KEYDOWN || event.type == SDL_MOUSEBUTTONDOWN) usingPad = false;
 +    // Game::run may stop calling controllerFrame completely while paused in the background.
@@ -71720,8 +71935,13 @@ index 000000000..14c802692
 +    if (event.type == SDL_ACTIVEEVENT && !event.active.gain &&
 +        (event.active.state & (SDL_APPINPUTFOCUS | SDL_APPACTIVE)))
 +    {
-+        rotation.fill(0); analog.fill(0); heldButtons.fill(false); armed = usingPad = false;
-+        owner = nullptr; // Drop a wheel whose key-up went to another application.
++        rotation.fill(0); analog.fill(0); heldButtons.fill(false);
++        owner = nullptr; armed = usingPad = false; previous = PadSample{}; lastTick = 0;
++        pointerRemainderX = pointerRemainderY = wheelRemainder = 0;
++        // A release can arrive before the next controller frame, even when
++        // using Shift+Q with controller support disabled.
++        if (auto *mode = FirstPersonMode::controllerMode(dynamic_cast<BattlescapeState*>(state)))
++            mode->resetDeck();
 +    }
 +}
 +
@@ -71736,7 +71956,8 @@ index 000000000..14c802692
 +    const double elapsed = lastTick ? std::min((now - lastTick) / 1000.0, 0.05) : 0;
 +    lastTick = now;
 +    PadSample sample;
-+    const bool focused = (SDL_GetAppState() & SDL_APPINPUTFOCUS) != 0;
++    const Uint8 focus = SDL_APPINPUTFOCUS | SDL_APPACTIVE;
++    const bool focused = (SDL_GetAppState() & focus) == focus;
 +    // (not on the loading screen: its thread is making the game's mod while this frame runs)
 +    if (!Options::fpsController || dynamic_cast<StartState*>(state) || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
 +    {
@@ -116304,7 +116525,7 @@ index 000000000..2edf095da
 +// Thanks mom and dad! You were the ones who exposed me to my first comp.
 diff --git a/src/FirstPerson/FirstPersonModeSoldierStates.cpp b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
 new file mode 100644
-index 000000000..b62d8f017
+index 000000000..2de0d7a65
 --- /dev/null
 +++ b/src/FirstPerson/FirstPersonModeSoldierStates.cpp
 @@ -0,0 +1,1269 @@
@@ -116441,8 +116662,8 @@ index 000000000..b62d8f017
 +	if (_trackedUnit && SDL_GetTicks() - nearMissTick < 200)
 +	{
 +		const auto &from = _view->nearMissBearing();
-+		_minimap.incoming(*_trackedUnit, from.x, from.y, std::abs(from.z) >= 5 ? from.z : 0, false);
 +		// Local travel gives a bearing, but a rising round need not come from a lower floor.
++		_minimap.incoming(*_trackedUnit, from.x, from.y, 0, false);
 +		if (Options::fpsNearMissIndicator && !_hudHidden && _trackedUnit->getFaction() == FACTION_PLAYER)
 +			_incomingFire.note(from.x, from.y, 0, IncomingFire::NearMiss, nearMissTick);
 +	}
@@ -187465,6 +187686,37 @@ index 1cef662cd..f9e7d5791 100644
  	/// Sets the text edit constraint.
  	void setConstraint(TextEditConstraint constraint);
  	/// Sets the text edit's color.
+diff --git a/src/Menu/ListGamesState.cpp b/src/Menu/ListGamesState.cpp
+index d0cafc50d..321d315a2 100644
+--- a/src/Menu/ListGamesState.cpp
++++ b/src/Menu/ListGamesState.cpp
+@@ -94,7 +94,7 @@ ListGamesState::ListGamesState(OptionsOrigin origin, int firstValidRow, bool aut
+ #endif
+ 
+ 	// Create objects
+-	_window = new Window(this, 320, 200, 0, 0, POPUP_BOTH);
++	_window = new Window(this, 320, 200, 0, 0, origin == OPT_BATTLESCAPE ? POPUP_NONE : POPUP_BOTH);
+ 	_btnCancel = new TextButton(80, 16, 120, 172);
+ 	_txtTitle = new Text(310, 17, 5, 7);
+ 	_txtDelete = new Text(310, 9, 5, 23);
+diff --git a/src/Menu/LoadGameState.cpp b/src/Menu/LoadGameState.cpp
+index c87fa6d03..f7247822e 100644
+--- a/src/Menu/LoadGameState.cpp
++++ b/src/Menu/LoadGameState.cpp
+@@ -200,12 +200,7 @@ void LoadGameState::think()
+ 				}
+ 			}
+ 
+-			// Clear the SDL event queue (i.e. ignore input from impatient users)
+-			SDL_Event e;
+-			while (SDL_PollEvent(&e))
+-			{
+-				// do nothing
+-			}
++			Game::discardQueuedInput();
+ 		}
+ 		catch (Exception &e)
+ 		{
 diff --git a/src/Menu/MainMenuState.cpp b/src/Menu/MainMenuState.cpp
 index 543a45c0b..247c4cb93 100644
 --- a/src/Menu/MainMenuState.cpp
@@ -188188,6 +188440,159 @@ index 30b3678d1..86ef1d970 100644
  	{
  #ifndef __NO_OPENGL
  		std::string path = Options::useOpenGLShader;
+diff --git a/src/Menu/PauseState.cpp b/src/Menu/PauseState.cpp
+index 574144fc5..fcf4bd003 100644
+--- a/src/Menu/PauseState.cpp
++++ b/src/Menu/PauseState.cpp
+@@ -57,7 +57,7 @@ PauseState::PauseState(OptionsOrigin origin) : _origin(origin)
+ 	}
+ 
+ 	// Create objects
+-	_window = new Window(this, 216, 160, x, 20, POPUP_BOTH);
++	_window = new Window(this, 216, 160, x, 20, origin == OPT_BATTLESCAPE ? POPUP_NONE : POPUP_BOTH);
+ 	_btnLoad = new TextButton(180, 18, x+18, 52);
+ 	_btnSave = new TextButton(180, 18, x+18, 74);
+ 	_btnAbandon = new TextButton(180, 18, x+18, 96);
+diff --git a/src/Menu/SaveGameState.cpp b/src/Menu/SaveGameState.cpp
+index 398c76d00..be7eb1917 100644
+--- a/src/Menu/SaveGameState.cpp
++++ b/src/Menu/SaveGameState.cpp
+@@ -18,6 +18,10 @@
+  */
+ #include "SaveGameState.h"
+ #include <sstream>
++#include <algorithm>
++#include "../Engine/Action.h"
++#include "../Battlescape/BattlescapeState.h"
++#include "../Savegame/SavedBattleGame.h"
+ #include "../Engine/Logger.h"
+ #include "../Engine/Game.h"
+ #include "../Engine/Exception.h"
+@@ -43,7 +47,7 @@ namespace OpenXcom
+  * @param filename Name of the save file without extension.
+  * @param palette Parent state palette.
+  */
+-SaveGameState::SaveGameState(OptionsOrigin origin, const std::string &filename, SDL_Color *palette) : _firstRun(0), _origin(origin), _filename(filename), _type(SAVE_DEFAULT)
++SaveGameState::SaveGameState(OptionsOrigin origin, const std::string &filename, SDL_Color *palette) : _origin(origin), _filename(filename), _type(SAVE_DEFAULT)
+ {
+ 	buildUi(palette);
+ }
+@@ -55,7 +59,8 @@ SaveGameState::SaveGameState(OptionsOrigin origin, const std::string &filename,
+  * @param type Type of auto-save being used.
+  * @param palette Parent state palette.
+  */
+-SaveGameState::SaveGameState(OptionsOrigin origin, SaveType type, SDL_Color *palette, int currentTurn) : _firstRun(0), _origin(origin), _type(type)
++SaveGameState::SaveGameState(OptionsOrigin origin, SaveType type, SDL_Color *palette, int currentTurn) :
++	_battleAutosave(origin == OPT_BATTLESCAPE && currentTurn > 0), _origin(origin), _type(type)
+ {
+ 	switch (type)
+ 	{
+@@ -82,7 +87,7 @@ SaveGameState::SaveGameState(OptionsOrigin origin, SaveType type, SDL_Color *pal
+ 		if (currentTurn > 0 && Options::autosaveSlots >= 2 && Options::autosaveSlots <= 10)
+ 		{
+ 			// multi-slot autosave
+-			int slotIndex = (currentTurn / Options::autosaveFrequency) % Options::autosaveSlots;
++			int slotIndex = (currentTurn / std::max(1, Options::autosaveFrequency)) % Options::autosaveSlots;
+ 			_filename = "_" + std::to_string(slotIndex) + SavedGame::AUTOSAVE_BATTLESCAPE;
+ 		}
+ 		else
+@@ -143,18 +148,29 @@ void SaveGameState::buildUi(SDL_Color *palette)
+ 
+ }
+ 
++void SaveGameState::handle(Action *action)
++{
++	const SDL_Event *event = action->getDetails();
++	if (_battleAutosave && event->type == SDL_KEYDOWN && Options::keyBattleOptions != SDLK_UNKNOWN
++		&& event->key.keysym.sym == Options::keyBattleOptions)
++		_pauseRequested = true;
++	State::handle(action);
++}
++
++void SaveGameState::blit()
++{
++	State::blit();
++	_statusDrawn = true;
++}
++
+ /**
+  * Saves the current save.
+  */
+ void SaveGameState::think()
+ {
+ 	State::think();
+-	// Make sure it gets drawn properly
+-	if (_firstRun < 10)
+-	{
+-		_firstRun++;
+-	}
+-	else
++	// Under vsync, ten calls to think() could redraw a large battle ten times.
++	if (_statusDrawn)
+ 	{
+ 		_game->popState();
+ 
+@@ -189,7 +205,7 @@ void SaveGameState::think()
+ 			_game->getSavedGame()->save(backup, _game->getMod());
+ 			std::string fullPath = Options::getMasterUserFolder() + _filename;
+ 			std::string bakPath = Options::getMasterUserFolder() + backup;
+-			if (!CrossPlatform::moveFile(bakPath, fullPath))
++			if (!CrossPlatform::replaceFile(bakPath, fullPath))
+ 			{
+ 				throw Exception("Save backed up in " + backup);
+ 			}
+@@ -203,11 +219,14 @@ void SaveGameState::think()
+ 				_game->setSavedGame(0);
+ 			}
+ 
+-			// Clear the SDL event queue (i.e. ignore input from impatient users)
+-			SDL_Event e;
+-			while (SDL_PollEvent(&e))
++			// Input can arrive while drawing the overlay or during the write itself.
++			// Never replay clicks or hotkeys on the map after a blocking operation.
++			const bool pressed = Game::discardQueuedInput(_battleAutosave ? Options::keyBattleOptions : SDLK_UNKNOWN);
++			if (_pauseRequested || pressed)
+ 			{
+-				// do nothing
++				auto *battle = _game->getSavedGame()->getSavedBattle()->getBattleState();
++				if (battle && _game->isState(battle))
++					battle->pauseAfterAutosave();
+ 			}
+ 		}
+ 		catch (Exception &e)
+diff --git a/src/Menu/SaveGameState.h b/src/Menu/SaveGameState.h
+index ec61b132f..6c2062812 100644
+--- a/src/Menu/SaveGameState.h
++++ b/src/Menu/SaveGameState.h
+@@ -34,7 +34,9 @@ class Text;
+ class SaveGameState : public State
+ {
+ private:
+-	int _firstRun;
++	bool _statusDrawn = false;
++	bool _battleAutosave = false;
++	bool _pauseRequested = false;
+ 	OptionsOrigin _origin;
+ 	Text *_txtStatus;
+ 	std::string _filename;
+@@ -42,12 +44,16 @@ private:
+ public:
+ 	/// Creates the Save Game state.
+ 	SaveGameState(OptionsOrigin origin, const std::string &filename, SDL_Color *palette);
+-	/// Creates the Load Game state.
++	/// Creates an automatic save.
+ 	SaveGameState(OptionsOrigin origin, SaveType type, SDL_Color *palette, int currentTurn = 0);
+ 	/// Cleans up the Save Game state.
+ 	~SaveGameState();
+ 	/// Creates the interface.
+ 	void buildUi(SDL_Color *palette);
++	/// Remember the battle menu key during the saving overlay.
++	void handle(Action *action) override;
++	/// Mark the status as drawn instead of counting game-loop iterations.
++	void blit() override;
+ 	/// Saves the game.
+ 	void think() override;
+ 	/// Shows an error message.
 diff --git a/src/Menu/StartState.cpp b/src/Menu/StartState.cpp
 index 115d1ce71..11318c9d9 100644
 --- a/src/Menu/StartState.cpp
@@ -188256,6 +188661,28 @@ index 487b8cb6d..8442297b9 100644
  	/// Reset everything.
  	void init() override;
  	/// Displays messages.
+diff --git a/src/Menu/VideoState.cpp b/src/Menu/VideoState.cpp
+index 3399503fc..86b21713e 100644
+--- a/src/Menu/VideoState.cpp
++++ b/src/Menu/VideoState.cpp
+@@ -513,7 +513,8 @@ void VideoState::init()
+ 		for (int i = FADE_STEPS; i > 0; --i)
+ 		{
+ 			SDL_Event event;
+-			if (SDL_PollEvent(&event) && event.type == SDL_KEYDOWN) break;
++			SDL_PumpEvents();
++			if (SDL_PeepEvents(&event, 1, SDL_PEEKEVENT, SDL_EVENTMASK(SDL_KEYDOWN) | SDL_QUITMASK) > 0) break;
+ 			for (int color = 0; color < 256; ++color)
+ 			{
+ 				pal2[color].r = (((int)pal[color].r) * i) / 20;
+@@ -525,6 +526,7 @@ void VideoState::init()
+ 			_game->getScreen()->flip();
+ 			SDL_Delay(FADE_DELAY);
+ 		}
++		Game::discardQueuedInput();
+ 	}
+ 	_game->getScreen()->clear();
+ 	_game->getScreen()->flip();
 diff --git a/src/Mod/Mod.cpp b/src/Mod/Mod.cpp
 index 18853465e..c6c8401ca 100644
 --- a/src/Mod/Mod.cpp

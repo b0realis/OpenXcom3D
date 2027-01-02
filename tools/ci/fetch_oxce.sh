@@ -31,4 +31,5 @@ fi
 # recovery after the source comparison without adding tools to a manual fetch.
 if [ "${GITHUB_ACTIONS:-}" = true ] && [ "${GITHUB_WORKFLOW:-}" = Build ]; then
 	python3 "$ROOT/tools/ci/check_session_logs.py"
+	python3 "$ROOT/tools/ci/check_projectile_skip.py"
 fi

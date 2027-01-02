@@ -151,7 +151,7 @@ inline bool searchFinds(const std::string &text, const std::string &typed)
 
 // ---- Native controller support throughout the game ----
 void controllerFrame(Game *game, State *state);
-void controllerPhysicalEvent(const SDL_Event &event);
+void controllerPhysicalEvent(const SDL_Event &event, State *state);
 void closeControllers();
 
 // ---- A 3D view at the display's own size (FirstPersonPresent.cpp; hooks in Screen::flip and Zoom::flipWithZoom) ----
@@ -684,7 +684,7 @@ bool tacticalMap(BattlescapeState *state);
 #else
 
 inline void controllerFrame(Game*, State*) {}
-inline void controllerPhysicalEvent(const SDL_Event&) {}
+inline void controllerPhysicalEvent(const SDL_Event&, State*) {}
 inline void closeControllers() {}
 
 // Stock OXCE: the add-on is left out, and every hook does nothing.

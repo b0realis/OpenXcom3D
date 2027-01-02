@@ -346,7 +346,7 @@ void closeControllers()
     owner = nullptr; armed = usingPad = false; previous = PadSample{}; lastTick = 0;
 }
 
-void controllerPhysicalEvent(const SDL_Event &event)
+void controllerPhysicalEvent(const SDL_Event &event, State *state)
 {
     if (event.type == SDL_KEYDOWN || event.type == SDL_MOUSEBUTTONDOWN) usingPad = false;
     // Game::run may stop calling controllerFrame completely while paused in the background.
@@ -354,8 +354,13 @@ void controllerPhysicalEvent(const SDL_Event &event)
     if (event.type == SDL_ACTIVEEVENT && !event.active.gain &&
         (event.active.state & (SDL_APPINPUTFOCUS | SDL_APPACTIVE)))
     {
-        rotation.fill(0); analog.fill(0); heldButtons.fill(false); armed = usingPad = false;
-        owner = nullptr; // Drop a wheel whose key-up went to another application.
+        rotation.fill(0); analog.fill(0); heldButtons.fill(false);
+        owner = nullptr; armed = usingPad = false; previous = PadSample{}; lastTick = 0;
+        pointerRemainderX = pointerRemainderY = wheelRemainder = 0;
+        // A release can arrive before the next controller frame, even when
+        // using Shift+Q with controller support disabled.
+        if (auto *mode = FirstPersonMode::controllerMode(dynamic_cast<BattlescapeState*>(state)))
+            mode->resetDeck();
     }
 }
 
@@ -370,7 +375,8 @@ void controllerFrame(Game *game, State *state)
     const double elapsed = lastTick ? std::min((now - lastTick) / 1000.0, 0.05) : 0;
     lastTick = now;
     PadSample sample;
-    const bool focused = (SDL_GetAppState() & SDL_APPINPUTFOCUS) != 0;
+    const Uint8 focus = SDL_APPINPUTFOCUS | SDL_APPACTIVE;
+    const bool focused = (SDL_GetAppState() & focus) == focus;
     // (not on the loading screen: its thread is making the game's mod while this frame runs)
     if (!Options::fpsController || dynamic_cast<StartState*>(state) || !game->getMod() || !hasOptionsTab(game->getMod()) || !focused || !api.read(sample, now))
     {

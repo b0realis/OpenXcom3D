@@ -131,8 +131,8 @@ void FirstPersonMode::checkNearMiss()
 	if (_trackedUnit && SDL_GetTicks() - nearMissTick < 200)
 	{
 		const auto &from = _view->nearMissBearing();
-		_minimap.incoming(*_trackedUnit, from.x, from.y, std::abs(from.z) >= 5 ? from.z : 0, false);
 		// Local travel gives a bearing, but a rising round need not come from a lower floor.
+		_minimap.incoming(*_trackedUnit, from.x, from.y, 0, false);
 		if (Options::fpsNearMissIndicator && !_hudHidden && _trackedUnit->getFaction() == FACTION_PLAYER)
 			_incomingFire.note(from.x, from.y, 0, IncomingFire::NearMiss, nearMissTick);
 	}

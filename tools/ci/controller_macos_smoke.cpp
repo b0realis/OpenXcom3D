@@ -40,6 +40,10 @@
 #include "Engine/Action.h"
 #include "Interface/TextEdit.h"
 #include "Interface/TextButton.h"
+#include "Interface/Window.h"
+#include "Menu/PauseState.h"
+#include "Menu/SaveGameState.h"
+#include "Menu/ListSaveState.h"
 #include <SDL_loadso.h>
 #include <cmath>
 #include <iostream>
@@ -53,6 +57,9 @@ struct FeedRows {friend auto member(FeedRows);};template struct Access<FeedRows,
 struct BattleFeed {friend auto member(BattleFeed);};template struct Access<BattleFeed,&FirstPersonMode::_killFeed>;
 struct Init {friend auto member(Init);};template struct Access<Init,&Game::_init>;
 struct States {friend auto member(States);};template struct Access<States,&Game::_states>;
+struct PauseWindow {friend auto member(PauseWindow);};template struct Access<PauseWindow,&PauseState::_window>;
+struct SaveWindow {friend auto member(SaveWindow);};template struct Access<SaveWindow,&ListGamesState::_window>;
+struct PopupStep {friend auto member(PopupStep);};template struct Access<PopupStep,&Window::_popupStep>;
 struct Selected {friend auto member(Selected);};template struct Access<Selected,&ControllerKeyboardState::_selected>;
 struct Edit {friend auto member(Edit);};template struct Access<Edit,&ControllerKeyboardState::_edit>;
 struct Mode {friend auto member(Mode);};template struct Access<Mode,&BattlescapeState::_firstPerson>;
@@ -617,9 +624,15 @@ static void checkGameplayPresets()
  require(!fpsKillFeed && fpsMinimap==3 && fpsIsoFlashlight==1,"custom preset survives cycling");
 }
 
-int main(int argc,char **argv){try{
- SDL_putenv(const_cast<char*>("SDL_VIDEODRIVER=dummy"));SDL_putenv(const_cast<char*>("SDL_AUDIODRIVER=dummy"));
- CrossPlatform::processArgs(argc,argv);if(!Options::init())return 1;
+// No frame runs after the final pop in this test. Count the maps' owned
+// surfaces so shutdown must release both maps even when their workers are idle.
+struct MapLifetimeProbe final : Surface {
+ int &released;
+ explicit MapLifetimeProbe(int &count) : Surface(1,1), released(count) {}
+ ~MapLifetimeProbe() override { ++released; }
+};
+
+static void checkController(int &releasedMaps) {
  Options::displayWidth=1280;Options::displayHeight=800;Options::baseXResolution=640;Options::baseYResolution=400;
  Options::useOpenGL=Options::fullscreen=false;Options::fpsTrueColor=false;Options::mute=true;Options::oxceRawScreenShots=false;
  Game game("Controller validation");State::setGamePtr(&game);Options::updateMods();game.loadMods();game.loadLanguages();
@@ -627,6 +640,25 @@ int main(int argc,char **argv){try{
  auto top=[&](){return (game.*member(States{})).back();};
  auto initTop=[&](){top()->init();game.*member(Init{})=true;};
  auto tick=[&](){SDL_PumpEvents();controllerFrame(&game,top());SDL_Delay(8);};
+ // Disk I/O can accumulate more than one batch of clicks. A quit or
+ // resize interleaved with those clicks must still reach Game::run().
+ SDL_Event queued = {};
+ auto pushEvent=[&](Uint8 type){
+  queued.type=type;
+  if(SDL_PushEvent(&queued)!=0)throw std::runtime_error(SDL_GetError());
+ };
+ Game::discardQueuedInput();
+ pushEvent(SDL_KEYDOWN);
+ pushEvent(SDL_VIDEORESIZE);
+ for(int i=0;i<20;++i)pushEvent(SDL_MOUSEBUTTONDOWN);
+ pushEvent(SDL_QUIT);
+ pushEvent(SDL_KEYUP);
+ Game::discardQueuedInput();
+ SDL_Event pending[3];
+ const int count=SDL_PeepEvents(pending,3,SDL_GETEVENT,
+     SDL_KEYEVENTMASK|SDL_MOUSEEVENTMASK|SDL_VIDEORESIZEMASK|SDL_QUITMASK);
+ require(count==2&&pending[0].type==SDL_VIDEORESIZE&&pending[1].type==SDL_QUIT,
+         "disk input cleanup preserves resize and quit in order");
  std::cout<<"FOCUS "<<(int)SDL_GetAppState()<<std::endl;
  require((SDL_GetAppState()&SDL_APPINPUTFOCUS)!=0,"dummy engine has input focus");
  void *lib=SDL_LoadObject("@rpath/libSDL2-2.0.0.dylib");require(lib,"SDL2 bridge library");
@@ -647,7 +679,7 @@ int main(int argc,char **argv){try{
  button(joy,PadStart,0);tick();tick();
  button(joy,PadA,1);tick();require(state->clicks==1,"A sends one click");tick();require(state->clicks==1,"held A does not repeat clicks");button(joy,PadA,0);tick();
  state->capture=true;axis(joy,0,24000);tick();require(controllerAxis(0)==0,"mode transition suppresses held stick");axis(joy,0,0);tick();axis(joy,0,24000);tick();require(controllerAxis(0)>.5,"left stick supplies analog movement");
- SDL_Event lost={};lost.type=SDL_ACTIVEEVENT;lost.active.state=SDL_APPINPUTFOCUS;lost.active.gain=0;controllerPhysicalEvent(lost);require(controllerAxis(0)==0,"focus-loss event clears input even while game is paused");tick();require(controllerAxis(0)==0,"returning focus waits for a neutral pad");axis(joy,0,0);tick();axis(joy,0,24000);tick();
+ SDL_Event lost={};lost.type=SDL_ACTIVEEVENT;lost.active.state=SDL_APPINPUTFOCUS;lost.active.gain=0;controllerPhysicalEvent(lost,top());require(controllerAxis(0)==0,"focus-loss event clears input even while game is paused");tick();require(controllerAxis(0)==0,"returning focus waits for a neutral pad");axis(joy,0,0);tick();axis(joy,0,24000);tick();
  Options::fpsController=false;tick();require(controllerAxis(0)==0,"disabling gamepads clears movement");Options::fpsController=true;tick();require(controllerAxis(0)==0,"reenabling waits for neutral");axis(joy,0,0);tick();
  state->capture=false;tick();tick();state->field->setFocus(true);state->field->setHidden(true);require(!state->getFocusedTextEdit(),"hidden text field cannot open keyboard");state->field->setHidden(false);button(joy,PadA,1);tick();
  auto keyboard=dynamic_cast<ControllerKeyboardState*>(top());require(keyboard,"focused text opens controller keyboard");initTop();button(joy,PadA,0);tick();tick();
@@ -680,6 +712,55 @@ int main(int argc,char **argv){try{
  const auto edges=Options::battleEdgeScroll;
  Options::battleEdgeScroll=SCROLL_NONE;
  auto *bs=new BattlescapeState;game.setState(bs);battle->setBattleState(bs);initTop();
+ // The test runner uses a disposable profile. Exercise a real rotated save,
+ // including input arriving before the status frame and during the write.
+ {
+  const auto name=saved->getName();
+  const bool autosave=Options::autosave;
+  const auto slots=Options::autosaveSlots, frequency=Options::autosaveFrequency;
+  const auto menuKey=Options::keyBattleOptions;
+  Options::autosave=true;
+  Options::autosaveSlots=2;
+  Options::autosaveFrequency=0; // A malformed config must not divide by zero.
+  Options::keyBattleOptions=SDLK_F7;
+  for(bool duringWrite : {false,true}){
+   bs->autosave(1);
+   initTop();
+   auto *saving=dynamic_cast<SaveGameState*>(top());
+   require(saving,"turn start opens autosave");
+   initTop();
+   saving->think();
+   require(top()==saving,"autosave waits for the status frame");
+   SDL_Event event={};
+   event.type=SDL_KEYDOWN;
+   event.key.keysym.sym=Options::keyBattleOptions;
+   Action press(&event,1,1,0,0);
+   if(!duringWrite)saving->handle(&press);
+   saving->blit();
+   if(duringWrite)require(SDL_PushEvent(&event)==0,"queue menu key during autosave");
+   saving->think();
+   require(top()==bs,"autosave finishes after one drawn frame");
+   const std::string slot=Options::getMasterUserFolder()+"_1"+SavedGame::AUTOSAVE_BATTLESCAPE;
+   require(CrossPlatform::fileExists(slot)&&!CrossPlatform::fileExists(slot+".bak"),"publish rotated slot");
+   initTop();
+   for(int i=0;i<5&&top()==bs;++i)bs->think();
+   auto *pause=dynamic_cast<PauseState*>(top());
+   require(pause,"menu key survives autosave");
+   initTop();
+   require((pause->*member(PauseWindow{}))->*member(PopupStep{})==1.0,"battle pause is open immediately");
+   pause->btnSaveClick(nullptr);
+   initTop();
+   auto *list=dynamic_cast<ListSaveState*>(top());
+   require(list&&(list->*member(SaveWindow{}))->*member(PopupStep{})==1.0,"save list is open immediately");
+   game.popState();game.popState();initTop();bs->think();
+   require(top()==bs,"menu request is consumed once");
+  }
+  Options::keyBattleOptions=menuKey;
+  Options::autosave=autosave;
+  Options::autosaveSlots=slots;
+  Options::autosaveFrequency=frequency;
+  saved->setName(name);
+ }
  checkFocusAndBars(bs,battle->getSelectedUnit()->getPosition());
  Options::battleEdgeScroll=edges;
  auto *mode=bs->*member(Mode{});
@@ -1132,13 +1213,17 @@ int main(int argc,char **argv){try{
  bs->blit();
  require(deck.hintView==0 && deck.overlay,"pad input shows the map hint");
  SDL_Event keyboardEvent={};keyboardEvent.type=SDL_KEYDOWN;
- controllerPhysicalEvent(keyboardEvent);tick();
+ controllerPhysicalEvent(keyboardEvent,top());tick();
  require(deck.hintView<0,"keyboard dismisses the active hint");
  mode->resetDeck();
  Options::fpsIso=false;
  Options::fpsController=false;tick();
  key(SDLK_q,true,KMOD_LSHIFT);key(SDLK_q,false);settle();
  require(deck.wheel&&deck.desktop,"desktop wheel works without controller support on classic map");
+ controllerPhysicalEvent(lost,bs);
+ require(!deck.wheel&&!deck.desktop,"focus loss cancels desktop wheel before the next controller frame");
+ key(SDLK_q,true,KMOD_LSHIFT);key(SDLK_q,false);settle();
+ require(deck.wheel&&deck.desktop,"desktop wheel reopens after focus returns");
  SDL_Event cancelWheel={};cancelWheel.type=SDL_MOUSEBUTTONDOWN;cancelWheel.button.button=SDL_BUTTON_RIGHT;
  game.dispatchControllerEvent(cancelWheel);cancelWheel.type=SDL_MOUSEBUTTONUP;game.dispatchControllerEvent(cancelWheel);settle();
  require(!deck.wheel&&top()==bs,"right click closes map wheel");
@@ -1175,6 +1260,7 @@ int main(int argc,char **argv){try{
   key(SDLK_m,true);
   if(mode->isActive())key(SDLK_m,false);
   require(dynamic_cast<FirstPersonMapState*>(top())!=nullptr,"L4 opens tactical map");initTop();
+  top()->preAdd(new MapLifetimeProbe(releasedMaps));
   top()->think();game.getScreen()->clear();top()->blit();game.getScreen()->flip();game.getScreen()->screenshot("tactical-range.png");
   key(SDLK_m,false);tick();key(SDLK_m,true);require(top()==bs,"L4 closes tactical map");
   initTop();key(SDLK_m,false);settle();
@@ -1214,6 +1300,10 @@ int main(int argc,char **argv){try{
  require((deck.enabled&1)&&deck.detail.find("TU left")!=std::string::npos,"wheel reports remaining time units");
  key(SDLK_ESCAPE,true);key(SDLK_ESCAPE,false);settle();
  require(!deck.wheel&&top()==bs&&actor->getTimeUnits()==wallet,"wheel Escape costs no time and opens no menu");
+ // Looking at the test ally can turn the soldier. Isolate preview costs
+ // from the ordinary turn charge, which depends on the save's facing.
+ const bool turnCost=Options::fpsTurnCost;
+ Options::fpsTurnCost=false;
  const bool warning=Options::fpsFriendlyFireWarning;
  const auto laser=Options::fpsTrajectory;
  const bool ring=Options::fpsBlastRadius;
@@ -1270,7 +1360,9 @@ int main(int argc,char **argv){try{
  require(coverTest,"direct friendly hit detected without laser or ring");
  Options::fpsFriendlyFireWarning=false;
  (mode->*member(ProjectAim{}))(actor,true);
- require((mode->*member(Risk{}))==AimRisk::None&&actor->getTimeUnits()==wallet,"disabling clears warning and previews never spend TU");
+ require((mode->*member(Risk{}))==AimRisk::None,"disabling clears warning");
+ require(actor->getTimeUnits()==wallet,"previews never spend TU");
+ Options::fpsTurnCost=turnCost;
  Options::fpsTrajectory=laser;Options::fpsBlastRadius=ring;Options::fpsFriendlyFireWarning=warning;settle();
  for(size_t n=0;actor!=beforeChecks && n<battle->getUnits()->size();++n){pressPad(PadLB);settle();actor=battle->getSelectedUnit();}
  require(actor==beforeChecks,"return to original actor after wheel checks");
@@ -1374,7 +1466,7 @@ int main(int argc,char **argv){try{
  require(!inset.frame->getVisible()&&!inset.title->getVisible(),"no inset over 3DIso");
  pressPad(PadL3);settle();pressPad(PadStart);settle();pressPad(PadStart);settle();
  require(!mode->isActive()&&battle->getSelectedUnit()==actor,"Menu returns to same soldier");
- key(SDLK_SEMICOLON,true);controllerPhysicalEvent(lost);tick();require(!deck.wheel&&!deck.touch,"focus loss clears wheel");tick();
+ key(SDLK_SEMICOLON,true);controllerPhysicalEvent(lost,top());tick();require(!deck.wheel&&!deck.touch,"focus loss clears wheel");tick();
  pressPad(PadBack);require(top()!=bs,"View tap opens the menu");initTop();tick();tick();
  pressPad(PadBack);require(top()==bs,"View closes the menu via Escape");initTop();tick();tick();
  Options::fpsControllerProfile=1;tick();tick();require(!deckProfile(),"explicit standard layout wins");
@@ -1413,5 +1505,14 @@ int main(int argc,char **argv){try{
  require(tapOption("Gameplay")=="XMbl" && Options::fpsIsoFlashlight==2 && Options::fpsObstacleFlash,
          "XMbl menu uses cursor lamp and obstacle flash");
  game.popState();initTop();
- detach(device);close(joy);closeControllers();SDL_UnloadObject(lib);std::cout<<"CONTROLLER_INTEGRATION_OK"<<std::endl;
+ detach(device);close(joy);closeControllers();SDL_UnloadObject(lib);
+}
+
+int main(int argc,char **argv){try{
+ SDL_putenv(const_cast<char*>("SDL_VIDEODRIVER=dummy"));SDL_putenv(const_cast<char*>("SDL_AUDIODRIVER=dummy"));
+ CrossPlatform::processArgs(argc,argv);if(!Options::init())return 1;
+ int releasedMaps = 0;
+ checkController(releasedMaps);
+ require(releasedMaps == 2,"shutdown releases both popped maps without another frame");
+ std::cout<<"CONTROLLER_INTEGRATION_OK"<<std::endl;
  }catch(const std::exception &e){std::cerr<<"FAIL "<<e.what()<<std::endl;return 1;}return 0;}
