@@ -1,8 +1,8 @@
 #!/bin/sh
 # Starts OpenXcom3D on macOS: the app's own starter (OpenXcom3D.app/Contents/MacOS/openxcom3d;
 # make_release_macos.sh puts it there). The profile (saves, options, the log) is in
-# ~/Library/Application Support/OpenXcom3D: it gets the mod that goes with this game every time,
-# and the starting options the first time. The first time, it also links the original games'
+# ~/Library/Application Support/OpenXcom3D. The app supplies its matching 3D add-on from
+# data/standard. The first launch seeds the options and links the original games'
 # data into the profile: a UFO or TFTD folder there, next to the app, in the home folder or in
 # plain OpenXcom's own folder (~/Library/Application Support/OpenXcom, or its data folder), or
 # X-COM: UFO Defense and Terror From The Deep from a Steam library or a GOG app.
@@ -34,9 +34,8 @@ end run
 APPLESCRIPT
 }
 
-# The profile: the mod that goes with this game, and the starting options the first time
-mkdir -p "$PROFILE/mods/OpenXcom3D" || exit 1
-cp -R "$CONTENTS/Resources/mods/OpenXcom3D/." "$PROFILE/mods/OpenXcom3D/" || exit 1
+# Keep player mods separate from the app's built-in OpenXcom3D files.
+mkdir -p "$PROFILE/mods" || exit 1
 [ -f "$PROFILE/options.cfg" ] || cp "$CONTENTS/Resources/options.cfg" "$PROFILE/options.cfg" || exit 1
 
 # Is this an original game's data folder? (Both games have these folders, in either case.)

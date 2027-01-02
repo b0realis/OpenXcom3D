@@ -171,7 +171,7 @@ eZys|21o1z&+8gZ#Kkl^v0000<MNUMnLSTY=0A&#X
 
 diff --git a/mod/OpenXcom3D/Language/en-GB.yml b/mod/OpenXcom3D/Language/en-GB.yml
 new file mode 100644
-index 000000000..ffb72a9dd
+index 000000000..41e959786
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-GB.yml
 @@ -0,0 +1,1002 @@
@@ -258,9 +258,9 @@ index 000000000..ffb72a9dd
 +  STR_FPS_TURN_COST_DESC: "YES: looking past 45 degrees turns you, at the game's TU cost."
 +  STR_FPS_COMPASS: "Compass"
 +  STR_FPS_INCOMING_FIRE: "Incoming fire indicator"
-+  STR_FPS_INCOMING_FIRE_DESC: "In first person, red means HP lost and amber means no HP lost. A small arrow shows a visible shooter's higher or lower floor."
++  STR_FPS_INCOMING_FIRE_DESC: "An arc points toward the shooter. It turns red if you lose HP and amber otherwise. Arrows mark visible shooters above or below."
 +  STR_FPS_NEAR_MISS_INDICATOR: "Near-miss indicator"
-+  STR_FPS_NEAR_MISS_INDICATOR_DESC: "A faint amber arc points towards a passing shot for a moment. Works independently of the hit indicator and minimap."
++  STR_FPS_NEAR_MISS_INDICATOR_DESC: "A faint amber arc shows where a near miss came from. Works even with the incoming fire indicator and minimap off."
 +  STR_FPS_COMPASS_DESC: "A compass at the top right (with Turning costs TU: what looking further costs)."
 +  STR_FPS_COMPASS_COSTS: "Compass: step costs"
 +  STR_FPS_COMPASS_COSTS_DESC: "Round the compass: the time units a step each way costs (top: forward), the climb arrows' and a turn's. Grey: you can't pay."
@@ -1179,7 +1179,7 @@ index 000000000..ffb72a9dd
 +  STR_FPS_KEY_HIDE_HUD_DESC: "Hides the top bar, panel, compass and markers, then the crosshair too: a clean view. On the map: the map camera on or off."
 diff --git a/mod/OpenXcom3D/Language/en-US.yml b/mod/OpenXcom3D/Language/en-US.yml
 new file mode 100644
-index 000000000..e946c40ac
+index 000000000..d70f9de72
 --- /dev/null
 +++ b/mod/OpenXcom3D/Language/en-US.yml
 @@ -0,0 +1,1040 @@
@@ -1268,9 +1268,9 @@ index 000000000..e946c40ac
 +  STR_FPS_TURN_COST_DESC: "YES: looking past 45 degrees turns you, at the game's TU cost."
 +  STR_FPS_COMPASS: "Compass"
 +  STR_FPS_INCOMING_FIRE: "Incoming fire indicator"
-+  STR_FPS_INCOMING_FIRE_DESC: "In first person, red means HP lost and amber means no HP lost. A small arrow shows a visible shooter's higher or lower floor."
++  STR_FPS_INCOMING_FIRE_DESC: "An arc points toward the shooter. It turns red if you lose HP and amber otherwise. Arrows mark visible shooters above or below."
 +  STR_FPS_NEAR_MISS_INDICATOR: "Near-miss indicator"
-+  STR_FPS_NEAR_MISS_INDICATOR_DESC: "A faint amber arc points towards a passing shot for a moment. Works independently of the hit indicator and minimap."
++  STR_FPS_NEAR_MISS_INDICATOR_DESC: "A faint amber arc shows where a near miss came from. Works even with the incoming fire indicator and minimap off."
 +  STR_FPS_COMPASS_DESC: "A compass at the top right (with Turning costs TU: what looking further costs)."
 +  STR_FPS_COMPASS_COSTS: "Compass: step costs"
 +  STR_FPS_COMPASS_COSTS_DESC: "Round the compass: the time units a step each way costs (top: forward), the climb arrows' and a turn's. Grey: you can't pay."
@@ -63629,10 +63629,49 @@ index 101d6c2c9..b616d4883 100644
  	/// when given a relative path, like "units/zombie.pck".  returns the passed-in
  	/// filename if the file is not found
 diff --git a/src/Engine/FileMap.cpp b/src/Engine/FileMap.cpp
-index a74270b18..d5dfa61ff 100644
+index a74270b18..40e4965be 100644
 --- a/src/Engine/FileMap.cpp
 +++ b/src/Engine/FileMap.cpp
-@@ -1047,6 +1047,7 @@ void scanModDir(const std::string& dirname, const std::string& basename, bool pr
+@@ -703,6 +703,25 @@ static VFSLayer* MappedVFSLayersAdd(std::unique_ptr<VFSLayer>&& layer)
+ 
+ 	throw Exception("MappedVFSLayersAdd(): fail");
+ }
++
++// Standard mods load first. An older OpenXcom3D copy in the player's
++// profile is expected after an upgrade, whether it is a directory or a ZIP.
++static bool alreadyMapped(const ModInfo &candidate, const std::string &context)
++{
++	const auto it = ModsAvailable.find(candidate.getId());
++	if (it == ModsAvailable.end()) return false;
++	if (candidate.getId() == "OpenXcom3D")
++	{
++		Log(LOG_WARNING) << "OpenXcom3D: using " << it->second->modInfo.getPath()
++			<< ", ignoring duplicate " << candidate.getPath();
++	}
++	else
++	{
++		Log(LOG_ERROR) << context << "modId " << candidate.getId() << " already mapped in, skipping " << candidate.getPath();
++	}
++	return true;
++}
++
+ static void ModsAvailableAdd(std::unique_ptr<ModRecord>&& mrec)
+ {
+ 	auto [it, ok] = ModsAvailable.insert(std::make_pair(mrec->modInfo.getId(), mrec.get()));
+@@ -903,11 +922,7 @@ static void mapZippedMod(mz_zip_archive *zip, const std::string& zipfname, const
+ 	}
+ 	auto mrec = std::make_unique<ModRecord>(modpath);
+ 	mrec->modInfo.load(reader);
+-	auto mri = ModsAvailable.find(mrec->modInfo.getId());
+-	if (mri != ModsAvailable.end()) {
+-		Log(LOG_ERROR) << log_ctx << "modId " << mrec->modInfo.getId() << " already mapped in, skipping " << modpath;
+-		return;
+-	}
++	if (alreadyMapped(mrec->modInfo, log_ctx)) return;
+ 	Log(LOG_VERBOSE) << log_ctx << "mapped mod '" << mrec->modInfo.getId() << "' from " << modpath
+ 					 << " master=" << mrec->modInfo.getMaster() << " version=" << mrec->modInfo.getVersion();
+ 	mrec->push_back(MappedVFSLayersAdd(std::move(layer)));
+@@ -1047,6 +1062,7 @@ void scanModDir(const std::string& dirname, const std::string& basename, bool pr
  		"Demigod_Difficulty_TFTD",
  		"Limit_Craft_Item_Capacities",
  		"Limit_Craft_Item_Capacities_TFTD",
@@ -63640,18 +63679,19 @@ index a74270b18..d5dfa61ff 100644
  		"OpenXCom_Unlimited_Waypoints",
  		"OpenXCom_Unlimited_Waypoints_TFTD",
  		"PSX_Static_Cydonia_Map",
-@@ -1156,6 +1157,11 @@ void scanModDir(const std::string& dirname, const std::string& basename, bool pr
- 		mrec->modInfo.load(reader);
- 		auto mri = ModsAvailable.find(mrec->modInfo.getId());
- 		if (mri != ModsAvailable.end()) {
-+			if (mri->first == "OpenXcom3D") {
-+				Log(LOG_WARNING) << "OpenXcom3D: using v" << mri->second->modInfo.getVersion()
-+					<< ", ignoring duplicate v" << mrec->modInfo.getVersion() << " in " << basename;
-+				continue;
-+			}
- 			Log(LOG_ERROR) << log_ctx << "modId " << mrec->modInfo.getId() << " already mapped in, skipping " << mp_basename;
- 			continue;
+@@ -1154,11 +1170,7 @@ void scanModDir(const std::string& dirname, const std::string& basename, bool pr
  		}
+ 		auto mrec = std::make_unique<ModRecord>(modpath);
+ 		mrec->modInfo.load(reader);
+-		auto mri = ModsAvailable.find(mrec->modInfo.getId());
+-		if (mri != ModsAvailable.end()) {
+-			Log(LOG_ERROR) << log_ctx << "modId " << mrec->modInfo.getId() << " already mapped in, skipping " << mp_basename;
+-			continue;
+-		}
++		if (alreadyMapped(mrec->modInfo, log_ctx)) continue;
+ 		Log(LOG_VERBOSE) << log_ctx << "modId " << mrec->modInfo.getId() << " mapped in from " << mp_basename;
+ 		mrec->push_back(MappedVFSLayersAdd(std::move(layer)));
+ 		ModsAvailableAdd(std::move(mrec));
 diff --git a/src/Engine/FlcPlayer.cpp b/src/Engine/FlcPlayer.cpp
 index 11061b252..d26eb44ad 100644
 --- a/src/Engine/FlcPlayer.cpp

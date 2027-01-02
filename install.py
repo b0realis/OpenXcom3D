@@ -46,9 +46,9 @@ Deep) are never modified: the installed profile only links to them.
 It follows the XDG Base Directory specification (https://specifications.freedesktop.org/basedir/latest/):
 
   $XDG_DATA_HOME/openxcom3d/         the game (--target puts it elsewhere): bin/openxcom, lib/ (the SDL
-                                     libraries the prebuilt release comes with), data/ (the engine's own),
-                                     defaults/ (the mod and starting options), play.sh; and the profile:
-                                     saves, mods (the OpenXcom3D mod), links to the original games
+                                     libraries the prebuilt release comes with), data/ (including the bundled
+                                     OpenXcom3D add-on), defaults/ (starting options), play.sh and the profile
+                                     with saves, third-party mods and links to the original games
   $XDG_CONFIG_HOME/openxcom3d/       options.cfg
   $XDG_STATE_HOME/openxcom3d/        openxcom.log
   $XDG_CACHE_HOME/openxcom3d/build/  the source build (--from-source); it can be deleted
@@ -56,7 +56,7 @@ It follows the XDG Base Directory specification (https://specifications.freedesk
   $XDG_DATA_HOME/applications/       the menu entry (--desktop), its icon in $XDG_DATA_HOME/icons/
 
 (each variable unset, empty or not an absolute path: ~/.local/share, ~/.config, ~/.local/state, ~/.cache).
-Installing again replaces the game, updates its mod (files you added to it stay) and keeps the options, saves and links. A profile from an older
+Installing again updates the game and its add-on together. Your settings, saves, mods and links stay in place. A profile from an older
 version is taken over on the first start: the AppImage's (already here) has its options copied to the config folder,
 an older install's (~/Games/OpenXcom3D/user, or the folder its menu entry started) is copied over, and the games its profile links
 are the ones installed with; the old one is left as it was. The release unpacked and started in its folder keeps everything there instead (user/).
@@ -259,7 +259,7 @@ if [ -n "$STARTERS" ]; then
 					name=$(basename "$entry")
 					case $name in options.cfg|openxcom.log|openxcom.previous.log|openxcom-crash-*.log) continue ;; esac
 					if [ "$name" = mods ]; then
-						# (the player's own mods, and what they put in OpenXcom3D's: its own files come new below)
+						# Preserve player files. The bundled add-on takes priority over any old copy.
 						for mod in "$entry"/*; do
 							[ -e "$mod" ] && [ ! -e "$PROFILE/mods/$(basename "$mod")" ] && cp -a "$mod" "$PROFILE/mods/"
 						done
@@ -272,11 +272,7 @@ if [ -n "$STARTERS" ]; then
 			done
 		fi
 	fi
-	# The mod that goes with this game, every time: its files copied over the folder's, so what a player put in it stays,
-	# as it always has (no file of the mod has ever been dropped: one that is must be deleted here by its name); the
-	# starting options the first time.
-	mkdir -p "$PROFILE/mods/OpenXcom3D"
-	cp -R "$STARTERS/mods/OpenXcom3D/." "$PROFILE/mods/OpenXcom3D/"
+	# Seed settings only. The game reads its matching add-on directly from data/standard.
 	[ -f "$CONFIG/options.cfg" ] || cp "$STARTERS/options.cfg" "$CONFIG/options.cfg"
 	export OPENXCOM3D_LOG_FOLDER="$LOGS/"
 else
@@ -851,8 +847,8 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
     """
     Installs the game into the target (bin/, lib/, data/, defaults/, play.sh), replacing what an earlier install put
     there, and its profile's links to the original games in the XDG data place; the launcher in ~/.local/bin and, if
-    asked, the menu entry. The options, saves and the player's mods stay as they are (play.sh brings the new mod and,
-    the first time, the starting options or an older profile; see PLAY_SH).
+    asked, the menu entry. The options, saves and the player's mods stay as they are. On first launch play.sh
+    imports an older profile or seeds the starting options (see PLAY_SH).
     Portable: everything in the target: the profile is its user/ (options, saves, mods, links to the games, the log),
     no launcher and nothing in the XDG places (but the menu entry, if asked); play.sh plays with it as the release
     unpacked does.
@@ -877,8 +873,7 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
             fail("missing %s" % data_source)
         shutil.copytree(data_source, target / "data" / part)
 
-    # A portable install loads the bundled add-on before any old profile copy.
-    # The desktop launcher already refreshes its shared profile from defaults.
+    # Standard mods load before older folders and ZIPs in either type of profile.
     bundled = target / "data" / "standard" / "OpenXcom3D"
     if not bundled.is_dir():  # built from source
         shutil.copytree(mod_dir, bundled)
@@ -891,8 +886,7 @@ def install(target, binary_dir, data_dir, mod_dir, ufo, tftd, desktop, portable=
         else:
             (profile / "options.cfg").write_text(options)
     else:
-        (target / "defaults" / "mods").mkdir(parents=True)
-        bundled.rename(target / "defaults" / "mods" / "OpenXcom3D")
+        (target / "defaults").mkdir()
         (target / "defaults" / "options.cfg").write_text(options)
         profile = GAME_HOME
         profile.mkdir(mode=0o700, parents=True, exist_ok=True)

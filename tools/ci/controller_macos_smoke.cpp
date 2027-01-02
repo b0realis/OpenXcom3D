@@ -775,7 +775,7 @@ int main(int argc,char **argv){try{
   tap(list->getX()+16,list->getY()+(line-list->getScroll())*8+3,button);
   require(list->getNumTextLines(r)==1,"setting fits in a single row");
   const auto tip=(settings->*member(SettingsTip{}))->getText();
-  require(!tip.empty() && tip.find("...")==std::string::npos,"setting tooltip fits");
+  require(!tip.empty() && tip.find("STR_")!=0 && tip.find("...")==std::string::npos,"setting tooltip is translated and fits");
   return list->getCellText(r,1);
  };
  const auto oldEdge=Options::battleEdgeScroll;
@@ -816,6 +816,12 @@ int main(int argc,char **argv){try{
  require(repeated>1 && list->getScroll()==repeated,"scroll repeats on hold and stops on release");
  tap(arrowX,down,SDL_BUTTON_RIGHT);require(list->getScroll()>repeated,"right click jumps to end");
  tap(arrowX,up,SDL_BUTTON_RIGHT);require(list->getScroll()==0,"right click returns to top");
+ // An older add-on lost both labels and both descriptions after an upgrade.
+ for(auto name:{"Incoming fire indicator","Near-miss indicator"})
+ {
+  tapOption(name);
+  tapOption(name); // Restore the original switch.
+ }
  Options::fpsMapCamera=0;
  for(auto name:{"Mini","Small","Medium","Large","Off"})
   require(tapOption("Map camera")==name,"#423 ascending map camera sizes");

@@ -165,11 +165,14 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
     assert Path(value(regular, "cfg")) == user and "-displayWidth" not in regular
     assert "-battleEdgeScroll" not in regular
     user.rename(game / "portable-test")
+    bundled = game / "data/standard/OpenXcom3D"
+    bundled.mkdir(parents=True)
+    (bundled / "metadata.yml").write_text("version: current\n")
     for installed in (False, True):
         xdg = game / ("installed" if installed else "appimage")
         (xdg / "data/openxcom3d/TFTD").mkdir(parents=True)
         defaults = game / ("defaults" if installed else "user")
-        (defaults / "mods/OpenXcom3D").mkdir(parents=True)
+        defaults.mkdir()
         (defaults / "options.cfg").write_text(scripts["OPTIONS_CFG"] % {"ufo": "true", "tftd": "false"})
         env.update(XDG_DATA_HOME=str(xdg / "data"), XDG_CONFIG_HOME=str(xdg / "cfg"), XDG_STATE_HOME=str(xdg / "state"))
         if installed:
@@ -185,9 +188,15 @@ with tempfile.TemporaryDirectory(prefix="OpenXcom3D Deck ") as directory:
         profile = xdg / "cfg/openxcom3d"
         assert Path(value(args, "cfg")) == profile / "steamdeck"
         assert Path(value(args, "user")) == xdg / "data/openxcom3d"
+        assert (Path(value(args, "data")) / "standard/OpenXcom3D").samefile(bundled)
+        old = xdg / "data/openxcom3d/mods/OpenXcom3D"
+        assert not old.exists()
+        old.mkdir()
+        (old / "metadata.yml").write_text("version: previous\n")
         assert "active: true\n    id: xcom2" in (profile / "steamdeck/options.cfg").read_text()
         assert (profile / "options.cfg").read_bytes() == (defaults / "options.cfg").read_bytes()
         assert value(launch("--handheld", command="play.sh"), "fpsRenderer") == "1"
+        assert (old / "metadata.yml").read_text() == "version: previous\n"
         (profile / "steamdeck/options.cfg").write_text(starter + "  fpsRenderer: 1\n")
         again = launch("--handheld", command="play.sh")
         assert "-geoscapeScale" not in again and "-battlescapeScale" not in again

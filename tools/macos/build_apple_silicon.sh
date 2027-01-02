@@ -53,13 +53,13 @@ PKG_CONFIG_PATH="$PREFIX/lib/pkgconfig" PKG_CONFIG_LIBDIR="$PREFIX/lib/pkgconfig
 cmake --build "$B" -j "$JOBS"
 
 # Package current resources directly: an earlier release may have the same version number.
-mkdir -p "$C/MacOS" "$C/Frameworks" "$C/Resources/data" "$C/Resources/mods" "$R/licenses"
+mkdir -p "$C/MacOS" "$C/Frameworks" "$C/Resources/data" "$R/licenses"
 mkdir -p "$R/docs"
 cp "$ROOT/docs/CONTROLLERS.md" "$R/docs/"
 cp "$ROOT/tools/macos/play.sh" "$C/MacOS/openxcom3d"
 chmod 755 "$C/MacOS/openxcom3d"
 cp -R "$ROOT/OpenXcom/bin/common" "$ROOT/OpenXcom/bin/standard" "$C/Resources/data/"
-cp -R "$ROOT/OpenXcom/mod/OpenXcom3D" "$C/Resources/mods/"
+cp -R "$ROOT/OpenXcom/mod/OpenXcom3D" "$C/Resources/data/standard/"
 cp "$ROOT/OpenXcom/res/mac/AppIcon.icns" "$C/Resources/AppIcon.icns"
 cp "$ROOT/tools/macos/README-macOS.txt" "$ROOT/README.md" "$ROOT/OpenXcom3D_manual.md" \
     "$ROOT/openxcom3d.patch" "$ROOT/docs/logo/openxcom3d_logo.png" "$R/"

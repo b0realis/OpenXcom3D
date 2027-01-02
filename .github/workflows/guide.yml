@@ -137,10 +137,10 @@ jobs:
           python3 install.py --from-source --yes --ufo "$RUNNER_TEMP/UFO" --workdir "$RUNNER_TEMP/build" --jobs 4
           D="$HOME/.local/share/openxcom3d"
           test -x "$HOME/.local/bin/openxcom3d"
-          test -f "$D/defaults/mods/OpenXcom3D/metadata.yml"
+          test -f "$D/data/standard/OpenXcom3D/metadata.yml"
           test -L "$D/UFO"
           "$HOME/.local/bin/openxcom3d" -version
-          test -f "$D/mods/OpenXcom3D/metadata.yml"
+          test ! -e "$D/mods/OpenXcom3D"
           test -f "$HOME/.config/openxcom3d/options.cfg"
           mkdir -p "$D/xcom1" && echo "a save" > "$D/xcom1/ci.sav"
       # Installed again with what a player types: no game given (the profile links one)

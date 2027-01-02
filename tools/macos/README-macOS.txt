@@ -16,8 +16,8 @@ Before you unpack or update
   Check Options > Folders for paths and Mods > Open for your mods folder.
   For a new profile, transfer campaign saves (.sav), autosaves and quicksaves
   (.asav) and matching third-party mods. Keep any newer saves at the destination.
-  Let the app supply OpenXcom3D and create fresh settings. Test a copy of your
-  save before removing the old app.
+  The app loads its own OpenXcom3D files before profile mods. It leaves old
+  copies in your profile alone. Test a copy of your save before removing the old app.
 
 Five game launchers
   The Play-*.command scripts next to the app select UFO, TFTD, TWoTS, The X-Com Files or X-Piratez.

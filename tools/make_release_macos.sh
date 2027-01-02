@@ -20,7 +20,7 @@ D="$B/deps"
 # Run check_iso_display.py with --presentation on hardware for IOSurface.
 python3 "$ROOT/tools/ci/check_iso_display.py" "$B" --filters
 rm -rf "$R"
-mkdir -p "$C/MacOS" "$C/Frameworks" "$C/Resources/data" "$C/Resources/mods" "$R/licenses"
+mkdir -p "$C/MacOS" "$C/Frameworks" "$C/Resources/data" "$R/licenses"
 mkdir -p "$R/docs"
 cp "$ROOT/docs/CONTROLLERS.md" "$R/docs/"
 
@@ -44,7 +44,7 @@ install_name_tool -add_rpath @executable_path/../Frameworks "$C/MacOS/openxcom"
 cp "$ROOT/tools/macos/play.sh" "$C/MacOS/openxcom3d"
 chmod 755 "$C/MacOS/openxcom3d"
 cp -R "$B/bin/common" "$B/bin/standard" "$C/Resources/data/"
-cp -R "$ROOT/OpenXcom/mod/OpenXcom3D" "$C/Resources/mods/OpenXcom3D"
+cp -R "$ROOT/OpenXcom/mod/OpenXcom3D" "$C/Resources/data/standard/"
 cp "$ROOT/OpenXcom/res/mac/AppIcon.icns" "$C/Resources/AppIcon.icns"
 cat > "$C/Resources/options.cfg" <<'CFG'
 mods:

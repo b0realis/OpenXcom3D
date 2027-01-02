@@ -131,8 +131,6 @@ rm -rf "$D"
 mkdir -p "$D"
 cp -r "$R/bin" "$R/lib" "$R/data" "$R/user" "$R/steamdeck" "$R/licenses" "$R/docs" \
     "$R/README.md" "$R/OpenXcom3D_manual.md" "$R/LICENSE.txt" "$D/"
-# AppRun already refreshes the shared profile from these read-only defaults.
-mv "$D/data/standard/OpenXcom3D" "$D/user/mods/"
 cp "$R/play.sh" "$D/AppRun"
 cp "$R/openxcom3d.png" "$R/openxcom3d_logo.png" "$D/"
 cp "$D/openxcom3d.png" "$D/.DirIcon"

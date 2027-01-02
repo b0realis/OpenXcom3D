@@ -43,8 +43,7 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
     macos = contents / "MacOS"
     resources = contents / "Resources"
     macos.mkdir(parents=True)
-    (resources / "mods/OpenXcom3D").mkdir(parents=True)
-    (resources / "mods/OpenXcom3D/metadata.yml").write_text("id: OpenXcom3D\nmaster: '*'\n")
+    mod(resources / "data/standard/OpenXcom3D", "OpenXcom3D", master=False)
     (resources / "options.cfg").write_text(DEFAULTS)
     shutil.copy2(ROOT / "tools/macos/play.sh", macos / "openxcom3d")
     (macos / "openxcom3d").chmod(0o755)
@@ -85,6 +84,8 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
         args = launch(f"Play-{name}.command", profile, "-load", "my campaign.sav")
         assert args[-4:] == ["-master", ident, "-load", "my campaign.sav"]
         assert args[args.index("-user") + 1] == str(profile) + "/"
+        assert args[args.index("-data") + 1] == str(resources / "data") + "/"
+        assert not (profile / "mods/OpenXcom3D").exists()
         config = (profile / "options.cfg").read_text()
         assert config.count("id: " + ident + "\n") == 1
         assert "displayWidth: 1920" in config and "fpsRenderer: 1" in config
@@ -94,6 +95,15 @@ with tempfile.TemporaryDirectory(prefix="ox3d launchers ") as temp:
             check_campaigns(profile)
             assert (profile / "mods" / ident).is_symlink()
             assert (profile / "options.cfg.before-game-launch").read_text() == DEFAULTS
+
+    # Upgrades must leave an old profile copy alone, including symlink targets.
+    old = base / "old add-on"
+    mod(old, "OpenXcom3D", master=False)
+    (profile / "mods/OpenXcom3D").symlink_to(old)
+    before = (old / "metadata.yml").read_bytes()
+    launch("Play-UFO.command", profile)
+    assert (old / "metadata.yml").read_bytes() == before
+    assert (profile / "mods/OpenXcom3D").samefile(old)
 
     # TWoTS is an expansion of TFTD. Do not select it as an OXCE master,
     # edit the ordinary mod list or match a similarly named UFO add-on.

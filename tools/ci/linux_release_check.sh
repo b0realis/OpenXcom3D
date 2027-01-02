@@ -4,8 +4,7 @@
 # - the game loads with that system's own libraries and the ones it comes with, every symbol
 #   bound at start (a missing glibc version shows at once), and says its version;
 # - play.sh, with no game data anywhere, says where the data goes and stops;
-# - the AppImage does the same, after putting the mod in its profile (~/.local/share/openxcom3d) and the starting
-#   options in its config folder (~/.config/openxcom3d), the XDG places.
+# - the AppImage does the same, keeping the add-on bundled and seeding only the XDG settings.
 # - Deck mode offers the same template as the tarball and preserves edits.
 # Usage: linux_release_check.sh OpenXcom3D-<version>-linux-x86_64.tar.gz OpenXcom3D-<version>-x86_64.AppImage
 TARBALL="$1"
@@ -46,8 +45,13 @@ out=$(run_appimage 2>&1); code=$?
 [ $code = 1 ] && echo "$out" | grep -q "needs the data of the original game"
 check $? "the AppImage without game data says where it goes (exit $code)"
 [ $code = 1 ] || echo "$out"
-[ -f "$work/userhome/.local/share/openxcom3d/mods/OpenXcom3D/metadata.yml" ] && [ -f "$work/userhome/.config/openxcom3d/options.cfg" ]
-check $? "the AppImage put the mod in its profile and the starting options in its config folder"
+[ ! -e "$work/userhome/.local/share/openxcom3d/mods/OpenXcom3D" ] && [ -f "$work/userhome/.config/openxcom3d/options.cfg" ]
+check $? "the AppImage seeds settings without copying the add-on to the profile"
+language=data/standard/OpenXcom3D/Language/en-US.yml
+(cd "$work" && ./OpenXcom3D.AppImage --appimage-extract >/dev/null) &&
+	expected=$(sha256sum < "$R/$language") &&
+	[ "$(sha256sum < "$work/squashfs-root/$language")" = "$expected" ]
+check $? "the AppImage bundles the same 3D option labels and help as the tarball"
 
 # An empty game directory gets the launcher past discovery. The engine exits
 # at -version, before it needs any original data or a display.

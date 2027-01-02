@@ -37,7 +37,7 @@ rpaths=$(otool -l "$C/MacOS/openxcom" | awk '$1 == "cmd" && $2 == "LC_RPATH" { g
 # the starter the app opens, and the data, mod and options it hands the game
 exe=$(/usr/libexec/PlistBuddy -c "Print :CFBundleExecutable" "$C/Info.plist" 2>/dev/null)
 [ -x "$C/MacOS/$exe" ] || { echo "Info.plist names a starter the app lacks: $exe"; ok=0; }
-for part in Resources/data/common Resources/data/standard Resources/mods/OpenXcom3D/metadata.yml Resources/options.cfg; do
+for part in Resources/data/common Resources/data/standard/OpenXcom3D/metadata.yml Resources/options.cfg; do
 	[ -e "$C/$part" ] || { echo "the app lacks $part"; ok=0; }
 done
 codesign --verify --strict "$APP" 2>/dev/null || { echo "the app's signature doesn't check out"; ok=0; }
